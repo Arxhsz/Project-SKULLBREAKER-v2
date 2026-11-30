@@ -43,6 +43,7 @@ a:hover { color: var(--amber); }
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 16px;
   padding: 22px 0 14px;
   border-bottom: 1px solid var(--line);
@@ -55,10 +56,12 @@ a:hover { color: var(--amber); }
   border: 1px solid var(--amber);
   color: var(--amber);
   padding: 7px 10px;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.12em;
   font-size: 11px;
   background: var(--amber-dim);
+  white-space: nowrap;
 }
+.note, .pin p { overflow-wrap: anywhere; }
 
 .nav { display: flex; flex-wrap: wrap; gap: 8px 14px; padding: 14px 0 8px; }
 .nav a {
