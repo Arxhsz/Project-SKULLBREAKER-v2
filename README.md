@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="IMG/logo.png" width="240" alt="Skull Breaker V2 logo">
+  <img src="docs/skull-white.svg" width="240" alt="Skull Breaker V2 logo">
 </p>
 
 <h1 align="center">SKULL BREAKER V2</h1>
@@ -34,10 +34,10 @@ V2 is the successor to the [original ESP32 breadboard proof of concept](https://
 
 **Hardware revision:** V2  
 **First public firmware release:** v1.0.0  
-**Current firmware:** [v1.0.3](https://github.com/Arxhsz/Project-SKULLBREAKER-v2/releases/tag/v1.0.3)  
+**Current firmware:** [Latest stable GitHub release](https://github.com/Arxhsz/Project-SKULLBREAKER-v2/releases/latest)  
 **Development:** Ongoing
 
-The [web flasher](https://arxhsz.github.io/Project-SKULLBREAKER-v2/flash.html) installs v1.0.3 from Chrome or Edge. `COM5` in the command below is only an example port. This board must be flashed in DIO mode.
+The [web flasher](https://arxhsz.github.io/Project-SKULLBREAKER-v2/flash.html) installs the firmware version bundled in its manifest from Chrome or Edge. `COM5` in the command below is only an example port. This board must be flashed in DIO mode.
 
 | File | Flash address | What it is |
 | --- | --- | --- |
