@@ -11212,7 +11212,7 @@ void MainMenu::drawAboutScreen() {
   drawAboutAsciiSkull(64,48);
   drawCenteredTechText(120,164,"SKULLBREAKER V2",kWhite,1,1);
   display_.drawFastHLine(44,179,152,kStatusLine);
-  drawTechText(16,190,"FIRMWARE: v1.0.1",kLabel,1,1);
+  drawTechText(16,190,"FIRMWARE: v1.0.2",kLabel,1,1);
   drawTechText(16,206,"BUILD: 2026-11-30",kSoft,1,1);
   drawTechText(16,222,"BOARD: ESP32-S3 N16R8",kSoft,1,1);
   drawTechText(16,238,"BY: ARXHSZ",kSoft,1,1);

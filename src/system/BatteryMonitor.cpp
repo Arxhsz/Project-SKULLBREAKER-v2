@@ -60,6 +60,12 @@ uint8_t gDischargeSocPercent = 0;
 uint8_t gDischargeCandidatePercent = 0;
 uint8_t gDischargeCandidateVotes = 0;
 uint32_t gLastDischargeSocStepAt = 0;
+// Identity of the accepted ADC sample already counted as a discharge
+// observation. sampledAtMs is the freshness field the snapshot already has.
+bool gDischargeSampleObserved = false;
+uint32_t gLastDischargeObservedAt = 0;
+// Wall-clock time excluded from the full-charge confirmation while ADC2 is held.
+uint32_t gFullConfirmPausedAt = 0;
 
 constexpr uint32_t kBatterySampleIntervalMs = 5000U;
 constexpr uint32_t kChargerSampleIntervalMs = 100U;
@@ -90,13 +96,16 @@ constexpr uint8_t kPreferenceVersion = 2U;
 
 // Discharge SOC policy:
 // - never increase while charger detect is LOW;
-// - require multiple agreeing lower estimates;
+// - require multiple agreeing lower estimates, each from a distinct fresh sample;
 // - move by at most one percentage point per interval;
 // - use the persisted SOC as the reboot continuity ceiling.
 constexpr uint8_t kDischargeCandidateVotesRequired = 3U;
 constexpr uint8_t kDischargeCandidateAgreementPercent = 2U;
 constexpr uint32_t kDischargeSocStepMs = 15000U;
 constexpr uint8_t kBootUpwardAllowancePercent = 1U;
+// The battery page treats sampledAtMs older than 10 seconds as ADC2-held.
+// Use that same age so a held voltage is not a new live percentage.
+constexpr uint32_t kFreshReadingMaxAgeSeconds = 10U;
 
 // A voltage-only circuit cannot measure charge current. While external power is
 // present, the pre-charge state of charge is retained and advanced at a
@@ -135,6 +144,34 @@ struct SocState {
   SocState(bool validValue, bool heldValue, uint8_t percentValue)
       : valid(validValue), held(heldValue), percent(percentValue) {}
 };
+
+// Status-bar fill width is (19 * percent + 99) / 100. percent >= 101 paints
+// past the 19px interior of the battery glyph. An out-of-range value is not
+// a valid percentage; the stored value still cannot exceed 100.
+SocState publishSoc(bool valid, bool held, uint8_t percent) {
+  if (percent > 100U) {
+    return SocState{false, held, 100U};
+  }
+  return SocState{valid, held, percent};
+}
+
+bool readingIsFresh(uint32_t now) {
+  if (!gSnapshot.valid) return false;
+  return (now - gSnapshot.sampledAtMs) / 1000U <= kFreshReadingMaxAgeSeconds;
+}
+
+// One accepted ADC sample may update discharge SOC once. The 100ms charger
+// poll and a held ADC2 reading must not replay that sample as a new estimate.
+bool takeFreshDischargeSample(uint32_t now) {
+  if (!readingIsFresh(now)) return false;
+  if (gDischargeSampleObserved &&
+      gLastDischargeObservedAt == gSnapshot.sampledAtMs) {
+    return false;
+  }
+  gDischargeSampleObserved = true;
+  gLastDischargeObservedAt = gSnapshot.sampledAtMs;
+  return true;
+}
 
 uint8_t voltageToPercent(uint16_t mv) {
   if (mv >= kSocCurve.front().mv) return 100U;
@@ -304,6 +341,7 @@ void startChargeSession(uint32_t now) {
   gRelaxingAfterCharge = false;
   gPostUnplugSampleAccepted = false;
   gHighChargeVoltageSince = 0;
+  gFullConfirmPausedAt = 0;
   gChargeStepAnchorAt = now;
 
   if (gDischargeSocValid) {
@@ -341,6 +379,7 @@ void stopChargeSession(uint32_t now) {
   gChargerDisconnectedAt = now;
   gPostUnplugSampleAccepted = false;
   gHighChargeVoltageSince = 0;
+  gFullConfirmPausedAt = 0;
 
   // The charge-session estimate becomes the discharge ceiling. After the
   // terminal voltage relaxes, voltage can only move this estimate downward.
@@ -396,7 +435,24 @@ void advanceChargeEstimate(uint32_t now) {
     }
   }
 
-  if (gSnapshot.valid && gSnapshot.batteryMv >= kFullEstimateMv) {
+  // A held ADC2 voltage is not new evidence that the cell is full. Pause the
+  // confirmation clock so the stale interval is not counted, and do not start
+  // it from a reading that is already stale.
+  if (!readingIsFresh(now)) {
+    if (gHighChargeVoltageSince != 0U && gFullConfirmPausedAt == 0U) {
+      gFullConfirmPausedAt = now;
+    }
+    return;
+  }
+
+  if (gFullConfirmPausedAt != 0U) {
+    if (gHighChargeVoltageSince != 0U) {
+      gHighChargeVoltageSince += now - gFullConfirmPausedAt;
+    }
+    gFullConfirmPausedAt = 0U;
+  }
+
+  if (gSnapshot.batteryMv >= kFullEstimateMv) {
     if (gHighChargeVoltageSince == 0U) {
       gHighChargeVoltageSince = now;
     } else if (now - gHighChargeVoltageSince >= kFullVoltageConfirmMs) {
@@ -407,6 +463,7 @@ void advanceChargeEstimate(uint32_t now) {
     }
   } else {
     gHighChargeVoltageSince = 0U;
+    gFullConfirmPausedAt = 0U;
   }
 }
 
@@ -434,6 +491,8 @@ void initializeDischargeSoc(uint32_t now, uint8_t voltagePercent) {
 }
 
 void updateDischargeSoc(uint32_t now, uint16_t liveBatteryMv) {
+  if (!takeFreshDischargeSample(now)) return;
+
   const uint8_t voltagePercent = voltageToPercent(liveBatteryMv);
 
   if (!gDischargeSocValid) {

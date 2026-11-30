@@ -84,6 +84,20 @@ void resumeBackgroundBleAfterForeground() {
   }
 }
 
+// True when this task has dropped the foreground radio completely. The
+// background lease can be released only after the state mutex is unlocked,
+// because the resume hook is allowed to take that mutex again.
+bool foregroundRadioFullyReleasedLocked() {
+  return gOwnerTask == nullptr && gCurrentState == RadioState::OFF &&
+         !gStackInitialized && !gWifiStackStarted;
+}
+
+void unlockStateResumeIfAbandoned(bool abandonedStart) {
+  const bool resume = abandonedStart && foregroundRadioFullyReleasedLocked();
+  xSemaphoreGive(gStateMutex);
+  if (resume) resumeBackgroundBleAfterForeground();
+}
+
 const char* modeName(RadioMode mode) {
   switch (mode) {
     case RadioMode::None: return "OFF";
@@ -239,17 +253,13 @@ void stopWifiInternalLocked() {
   WiFi.disconnect(true, false);
   WiFi.scanDelete();
 
-  const esp_err_t stopErr = esp_wifi_stop();
-  if (stopErr != ESP_OK && stopErr != ESP_ERR_WIFI_NOT_INIT) {
-    Serial.printf("[RADIO] WiFi stop returned 0x%X\n", static_cast<unsigned>(stopErr));
+  // softAPdisconnect(true) / disconnect(true) already stop and deinit the
+  // driver when they disable the last interface. A direct esp_wifi_deinit()
+  // here runs that teardown a second time. WiFi.mode(OFF) still shuts down a
+  // driver that those calls left up, and it is a no-op when they did not.
+  if (!WiFi.mode(WIFI_OFF)) {
+    Serial.println("[RADIO] WiFi mode OFF failed during stop");
   }
-
-  const esp_err_t deinitErr = esp_wifi_deinit();
-  if (deinitErr != ESP_OK && deinitErr != ESP_ERR_WIFI_NOT_INIT) {
-    Serial.printf("[RADIO] WiFi deinit returned 0x%X\n", static_cast<unsigned>(deinitErr));
-  }
-
-  WiFi.mode(WIFI_OFF);
   gWifiStackStarted = false;
   vTaskDelay(pdMS_TO_TICKS(35));
 }
@@ -574,7 +584,9 @@ bool initBleSafe() {
   ensureSyncObjects();
   if (xSemaphoreTake(gStateMutex, pdMS_TO_TICKS(5000)) != pdTRUE) return false;
   const bool ok = initBleHostLocked();
-  xSemaphoreGive(gStateMutex);
+  // prepareBle already suspended the background service. A failed host start
+  // rolls the foreground radio back to OFF and has no later release call.
+  unlockStateResumeIfAbandoned(!ok);
   return ok;
 }
 
@@ -696,7 +708,7 @@ bool coldRestartBleForPassiveScan(uint32_t offTimeMs) {
 
   beginTransitionLocked(RadioMode::BleExclusive);
   const bool restarted = coldRestartBleLocked(offTimeMs, true);
-  xSemaphoreGive(gStateMutex);
+  unlockStateResumeIfAbandoned(!restarted);
   return restarted;
 }
 
@@ -1025,7 +1037,7 @@ bool bleScannerStart(uint32_t duration, bool is_loop) {
   Serial.println("[RADIO] BLE scan start failed; performing verified cold restart");
   beginTransitionLocked(RadioMode::BleExclusive);
   if (!coldRestartBleLocked(350U, false)) {
-    xSemaphoreGive(gStateMutex);
+    unlockStateResumeIfAbandoned(true);
     return false;
   }
 
@@ -1033,7 +1045,7 @@ bool bleScannerStart(uint32_t duration, bool is_loop) {
   if (!started) {
     gCurrentState = RadioState::ERROR;
     rollbackToOffLocked("ROLLBACK: BLE recovery start failed", true, false, true);
-    xSemaphoreGive(gStateMutex);
+    unlockStateResumeIfAbandoned(true);
     return false;
   }
 
@@ -1211,6 +1223,7 @@ bool wifiSetMode(wifi_mode_t mode) {
   ensureSyncObjects();
   if (xSemaphoreTake(gStateMutex, pdMS_TO_TICKS(5000)) != pdTRUE) return false;
   bool ok = WiFi.mode(mode);
+  bool abandonedStart = false;
   if (ok) {
     gWifiStackStarted = (mode != WIFI_OFF);
     if (mode == WIFI_OFF) {
@@ -1224,8 +1237,9 @@ bool wifiSetMode(wifi_mode_t mode) {
   } else if (transitionStartupActiveLocked()) {
     gCurrentState = RadioState::ERROR;
     rollbackToOffLocked("ROLLBACK: WiFi.mode failed", false, true, false);
+    abandonedStart = true;
   }
-  xSemaphoreGive(gStateMutex);
+  unlockStateResumeIfAbandoned(abandonedStart);
   return ok;
 }
 
@@ -1238,14 +1252,16 @@ bool wifiStartSoftAP(const char* ssid, const char* passphrase, int channel, int 
   ensureSyncObjects();
   if (xSemaphoreTake(gStateMutex, pdMS_TO_TICKS(5000)) != pdTRUE) return false;
   bool ok = WiFi.softAP(ssid, passphrase, channel, ssid_hidden, max_connection);
+  bool abandonedStart = false;
   if (ok) {
     gWifiStackStarted = true;
     if (gCurrentState == RadioState::STARTING) markTransitionRunningLocked();
   } else if (transitionStartupActiveLocked()) {
     gCurrentState = RadioState::ERROR;
     rollbackToOffLocked("ROLLBACK: softAP start failed", false, true, false);
+    abandonedStart = true;
   }
-  xSemaphoreGive(gStateMutex);
+  unlockStateResumeIfAbandoned(abandonedStart);
   return ok;
 }
 
@@ -1253,11 +1269,13 @@ bool wifiConfigSoftAP(IPAddress local_ip, IPAddress gateway, IPAddress subnet) {
   ensureSyncObjects();
   if (xSemaphoreTake(gStateMutex, pdMS_TO_TICKS(5000)) != pdTRUE) return false;
   bool ok = WiFi.softAPConfig(local_ip, gateway, subnet);
+  bool abandonedStart = false;
   if (!ok && transitionStartupActiveLocked()) {
     gCurrentState = RadioState::ERROR;
     rollbackToOffLocked("ROLLBACK: softAP config failed", false, true, false);
+    abandonedStart = true;
   }
-  xSemaphoreGive(gStateMutex);
+  unlockStateResumeIfAbandoned(abandonedStart);
   return ok;
 }
 
@@ -1274,11 +1292,13 @@ bool wifiSetChannel(uint8_t channel, wifi_second_chan_t secondChan) {
   if (xSemaphoreTake(gStateMutex, pdMS_TO_TICKS(5000)) != pdTRUE) return false;
   const esp_err_t err = esp_wifi_set_channel(channel, secondChan);
   const bool ok = (err == ESP_OK);
+  bool abandonedStart = false;
   if (!ok && transitionStartupActiveLocked()) {
     gCurrentState = RadioState::ERROR;
     rollbackToOffLocked("ROLLBACK: channel set failed", false, true, false);
+    abandonedStart = true;
   }
-  xSemaphoreGive(gStateMutex);
+  unlockStateResumeIfAbandoned(abandonedStart);
   return ok;
 }
 
@@ -1293,7 +1313,7 @@ bool wifiSetPowerSave(wifi_ps_type_t psType) {
   if (err != ESP_OK && transitionStartupActiveLocked()) {
     gCurrentState = RadioState::ERROR;
     rollbackToOffLocked("ROLLBACK: power save set failed", false, true, false);
-    xSemaphoreGive(gStateMutex);
+    unlockStateResumeIfAbandoned(true);
     return false;
   }
   xSemaphoreGive(gStateMutex);
@@ -1304,6 +1324,7 @@ bool wifiSetPromiscuous(bool enable) {
   ensureSyncObjects();
   if (xSemaphoreTake(gStateMutex, pdMS_TO_TICKS(5000)) != pdTRUE) return false;
   const esp_err_t err = esp_wifi_set_promiscuous(enable);
+  bool abandonedStart = false;
   if (err == ESP_OK) {
     gPromiscuousRunning = enable;
     if (enable) {
@@ -1313,8 +1334,9 @@ bool wifiSetPromiscuous(bool enable) {
   } else if (transitionStartupActiveLocked()) {
     gCurrentState = RadioState::ERROR;
     rollbackToOffLocked("ROLLBACK: promiscuous set failed", false, true, false);
+    abandonedStart = true;
   }
-  xSemaphoreGive(gStateMutex);
+  unlockStateResumeIfAbandoned(abandonedStart);
   return err == ESP_OK;
 }
 
@@ -1325,7 +1347,7 @@ bool wifiSetPromiscuousFilter(const wifi_promiscuous_filter_t* filter) {
   if (err != ESP_OK && transitionStartupActiveLocked()) {
     gCurrentState = RadioState::ERROR;
     rollbackToOffLocked("ROLLBACK: promiscuous filter failed", false, true, false);
-    xSemaphoreGive(gStateMutex);
+    unlockStateResumeIfAbandoned(true);
     return false;
   }
   xSemaphoreGive(gStateMutex);
@@ -1339,7 +1361,7 @@ bool wifiSetPromiscuousRxCallback(wifi_promiscuous_cb_t cb) {
   if (err != ESP_OK && transitionStartupActiveLocked()) {
     gCurrentState = RadioState::ERROR;
     rollbackToOffLocked("ROLLBACK: promiscuous callback failed", false, true, false);
-    xSemaphoreGive(gStateMutex);
+    unlockStateResumeIfAbandoned(true);
     return false;
   }
   xSemaphoreGive(gStateMutex);

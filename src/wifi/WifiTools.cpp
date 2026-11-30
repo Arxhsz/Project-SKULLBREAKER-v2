@@ -179,6 +179,7 @@ volatile uint8_t gPcapTail = 0;
 volatile uint32_t gPcapDropped = 0;
 uint32_t gPcapSaved = 0;
 volatile bool gPcapLogging = false;
+bool gPcapStopFailed = false;
 File gPcapFile;
 uint32_t gLastPcapFlushAt = 0;
 uint32_t gLastPcapDrainAt = 0;
@@ -567,25 +568,48 @@ void drainPcapQueue(uint8_t budget) {
 }
 
 void stopPcapCapture() {
-  // Drain while logging is still enabled. The drain function ignores the
-  // queue once this flag is cleared, which used to drop the last packets
-  // and still look like a clean stop.
-  if (gPcapLogging && gPcapFile) {
+  // drainPcapQueue() writes only while gPcapLogging is still set. Finish the
+  // queued records, then treat logging as finished.
+  bool failed = false;
+  const bool hadFile = static_cast<bool>(gPcapFile);
+  if (hadFile && gPcapLogging) {
     drainPcapQueue(255);
+    if (gPcapFile && gPcapLogging && pcapQueueDepth() > 0U) {
+      drainPcapQueue(255);
+    }
+    // A short write clears the logging flag and closes the file itself.
+    if (!gPcapFile || !gPcapLogging) failed = true;
   }
-  gPcapLogging = false;
   if (gPcapFile) {
     gPcapFile.flush();
     gPcapFile.close();
   }
+  gPcapLogging = false;
+  portENTER_CRITICAL(&gWifiMux);
+  portEXIT_CRITICAL(&gWifiMux);
+
   gSnapshot.pcapLogging = false;
   gSnapshot.pcapSavedPackets = gPcapSaved;
   gSnapshot.pcapDroppedPackets = gPcapDropped;
   gSnapshot.pcapQueuedPackets = pcapQueueDepth();
-  if (gSnapshot.pcapQueuedPackets > 0U) {
-    std::snprintf(gSnapshot.detail, sizeof(gSnapshot.detail),
-                  "PCAP CLOSED // %u STILL QUEUED",
+  if (hadFile && gSnapshot.pcapQueuedPackets > 0U) {
+    failed = true;
+    if (std::strcmp(gSnapshot.detail, "PCAP STOPPED // SD WRITE ERROR") != 0) {
+      std::snprintf(gSnapshot.detail, sizeof(gSnapshot.detail),
+                    "PCAP STOPPED // %u NOT WRITTEN",
+                    static_cast<unsigned>(gSnapshot.pcapQueuedPackets));
+      triggerStatusLedEvent(StatusLedEvent::Error);
+    }
+  }
+  if (failed) {
+    gPcapStopFailed = true;
+    std::snprintf(gSnapshot.status, sizeof(gSnapshot.status), "PCAP WRITE FAILED");
+    Serial.printf("[WIFI] PCAP stop failed // saved %lu dropped %lu queued %u\n",
+                  static_cast<unsigned long>(gSnapshot.pcapSavedPackets),
+                  static_cast<unsigned long>(gSnapshot.pcapDroppedPackets),
                   static_cast<unsigned>(gSnapshot.pcapQueuedPackets));
+  } else if (hadFile) {
+    gPcapStopFailed = false;
   }
 }
 
@@ -798,6 +822,7 @@ void clearCounters() {
 
 void resetSnapshot(WifiToolId tool) {
   gSnapshot = WifiSnapshot{};
+  gPcapStopFailed = false;
   gSnapshot.tool = tool;
   gSnapshot.automaticChannel = tool == WifiToolId::PacketSniffer;
   gSnapshot.channel = 1;
@@ -1932,7 +1957,12 @@ bool handleWifiCommand(WifiCommand command, WifiToolId tool, WifiSnapshot& snaps
     case WifiCommand::Start: ok = startTool(tool); break;
     case WifiCommand::Stop:
       stopRadio();
-      std::snprintf(gSnapshot.status, sizeof(gSnapshot.status), "STOPPED");
+      if (gPcapStopFailed) {
+        ok = false;
+        std::snprintf(gSnapshot.status, sizeof(gSnapshot.status), "PCAP WRITE FAILED");
+      } else {
+        std::snprintf(gSnapshot.status, sizeof(gSnapshot.status), "STOPPED");
+      }
       gSnapshot.finished = true;
       ++gSnapshot.stateVersion;
       break;
