@@ -1,0 +1,19 @@
+{
+  "screenSaverEnabled": true,
+  "screenSaverTimeoutIndex": 1,
+  "screenSaverStyleIndex": 13,
+  "brightnessPercent": 80,
+  "soundEnabled": true,
+  "soundVolumePercent": 30,
+  "startupChime": 7,
+  "selectionChime": 1,
+  "errorChime": 1,
+  "ledEnabled": true,
+  "ledPinMode": 0,
+  "ledBrightnessPercent": 25,
+  "ledIdleEffect": 4,
+  "ledSniffEffect": 2,
+  "ledEventFlashes": true,
+  "ledStartupEffect": 1,
+  "ledErrorEffect": 1
+}

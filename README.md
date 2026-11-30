@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="IMG/logo.png" width="240" alt="Skull Breaker V2 logo">
+  <img src="docs/skull-white.svg" width="240" alt="Skull Breaker V2 logo">
 </p>
 
 <h1 align="center">SKULL BREAKER V2</h1>
@@ -37,7 +37,7 @@ V2 is the successor to the [original ESP32 breadboard proof of concept](https://
 **Current firmware:** [v1.0.4](https://github.com/Arxhsz/Project-SKULLBREAKER-v2/releases/tag/v1.0.4)  
 **Development:** Ongoing
 
-The [web flasher](https://arxhsz.github.io/Project-SKULLBREAKER-v2/flash.html) installs v1.0.4 from Chrome or Edge. `COM5` in the command below is only an example port. This board must be flashed in DIO mode.
+The [web flasher](https://arxhsz.github.io/Project-SKULLBREAKER-v2/flash.html) installs the firmware version bundled in its manifest from Chrome or Edge. `COM5` in the command below is only an example port. This board must be flashed in DIO mode. The command below installs v1.0.4.
 
 | File | Flash address | What it is |
 | --- | --- | --- |
@@ -120,6 +120,10 @@ The home screen contains Wi-Fi, Bluetooth, Sub-GHz, 2.4 GHz, Tools, Files and Se
 
 The public release and development source may differ while improvements are being tested. Refer to the release notes for version-specific information.
 
+## Customize your device
+
+[Custom imports guide](https://arxhsz.github.io/Project-SKULLBREAKER-v2/custom-imports.html) — supported tone files, ASCII screensaver frames, RGB LED animations and settings JSON, with downloadable examples.
+
 ## Source structure
 
 ```text
@@ -159,6 +163,17 @@ The authoritative build settings are in [platformio.ini](platformio.ini). Do not
 | V3 | Planned | Next-generation hardware and interface; specifications are not final |
 
 The focus for V2 development is stability, maintainability, interface consistency and reliable hardware operation. Planned improvements are not part of the current public firmware until released.
+
+## Acknowledgments
+
+Special thanks to the developers of these projects for inspiring SKULLBREAKER V2 and their contributions to the embedded radio research community:
+
+- **[ESP32 Marauder](https://github.com/justcallmekoko/ESP32Marauder)** — [@justcallmekoko](https://github.com/justcallmekoko).
+- **[ESP32-DIV](https://github.com/cifertech/ESP32-DIV)** — [@cifertech](https://github.com/cifertech).
+
+These credits acknowledge inspiration, not endorsement or a claim of code provenance. Any reused source remains subject to its applicable license and attribution requirements.
+
+See the [detailed firmware release history](https://arxhsz.github.io/Project-SKULLBREAKER-v2/releases.html).
 
 ## Issues and contributions
 
