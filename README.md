@@ -1,41 +1,43 @@
 <p align="center">
-  <img src="IMG/logo.png" width="280" alt="Skull Breaker V2">
+  <img src="IMG/logo.png" width="240" alt="Skull Breaker V2 logo">
 </p>
 
-<h1 align="center">Skull Breaker V2</h1>
+<h1 align="center">SKULL BREAKER V2</h1>
+
+<p align="center"><strong>Portable multi-radio research &amp; diagnostics platform.</strong></p>
+<p align="center">ESP32-S3 · Wi-Fi · Bluetooth LE · 2.4 GHz · Sub-GHz · GPS · Infrared</p>
 
 <p align="center">
-  Handheld firmware for the ESP32-S3 N16R8. Wi-Fi, Bluetooth, 2.4 GHz, sub-GHz, GPS, and infrared.
+  <a href="https://github.com/Arxhsz/Project-SKULLBREAKER-v2/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Arxhsz/Project-SKULLBREAKER-v2?style=for-the-badge&amp;label=firmware&amp;color=111111"></a>
+  <img alt="ESP32-S3" src="https://img.shields.io/badge/MCU-ESP32--S3-333333?style=for-the-badge">
+  <a href="https://platformio.org/"><img alt="PlatformIO" src="https://img.shields.io/badge/Build-PlatformIO-222222?style=for-the-badge"></a>
+  <a href="https://github.com/Arxhsz/Project-SKULLBREAKER-v2/issues"><img alt="GitHub issues" src="https://img.shields.io/github/issues/Arxhsz/Project-SKULLBREAKER-v2?style=for-the-badge&amp;color=333333"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Arxhsz/Project-SKULLBREAKER-v2/releases/latest"><img alt="Download the latest release" src="https://img.shields.io/github/v/release/Arxhsz/Project-SKULLBREAKER-v2?style=for-the-badge&label=download&color=111111"></a>
-  <a href="https://github.com/Arxhsz/Project-Skull-Breaker-v1"><img alt="Version 1 repository" src="https://img.shields.io/badge/previous-v1-3a3a3a?style=for-the-badge"></a>
-  <a href="https://platformio.org/"><img alt="Built with PlatformIO" src="https://img.shields.io/badge/build-PlatformIO-222222?style=for-the-badge"></a>
-  <a href="https://github.com/Arxhsz/Project-SKULLBREAKER-v2/issues"><img alt="Open an issue" src="https://img.shields.io/badge/questions-issues-333333?style=for-the-badge"></a>
+  <a href="https://arxhsz.github.io/Project-SKULLBREAKER-v2/"><strong>FIELD MANUAL</strong></a>
+  &nbsp; / &nbsp;
+  <a href="https://arxhsz.github.io/Project-SKULLBREAKER-v2/flash.html"><strong>WEB FLASHER</strong></a>
+  &nbsp; / &nbsp;
+  <a href="https://arxhsz.github.io/Project-SKULLBREAKER-v2/pinout.html"><strong>PINOUT</strong></a>
+  &nbsp; / &nbsp;
+  <a href="https://github.com/Arxhsz/Project-SKULLBREAKER-v2/releases"><strong>RELEASES</strong></a>
 </p>
 
-<p align="center">
-  <a href="https://arxhsz.github.io/Project-SKULLBREAKER-v2/">Manual</a>
-  &nbsp;&middot;&nbsp;
-  <a href="https://arxhsz.github.io/Project-SKULLBREAKER-v2/flash.html">Web flasher</a>
-  &nbsp;&middot;&nbsp;
-  <a href="https://arxhsz.github.io/Project-SKULLBREAKER-v2/pinout.html">Pinout</a>
-  &nbsp;&middot;&nbsp;
-  <a href="#hardware">Hardware</a>
-  &nbsp;&middot;&nbsp;
-  <a href="https://github.com/Arxhsz/Project-Skull-Breaker-v1">Version 1</a>
-</p>
+---
 
-Skull Breaker V2 is the board that followed the [version 1 proof of concept](https://github.com/Arxhsz/Project-Skull-Breaker-v1). Version 1 was a normal ESP32 on a breadboard. This one is an ESP32-S3 N16R8: 16 MB of flash, 8 MB of PSRAM, a second 2.4 GHz radio, a second sub-GHz radio, GPS, and infrared. The on-screen name is Skull Breaker V2. The current public firmware is v1.0.1. v1.0.0 remains available as the first release.
+## Overview
 
-The [field manual](https://arxhsz.github.io/Project-SKULLBREAKER-v2/) walks through every module, the [pinout sheet](https://arxhsz.github.io/Project-SKULLBREAKER-v2/pinout.html) is the wiring card, and the [web flasher](https://arxhsz.github.io/Project-SKULLBREAKER-v2/flash.html) installs v1.0.1 from Chrome or Edge.
+Skull Breaker V2 is an independently developed handheld embedded-systems and radio research project. Built on the ESP32-S3 N16R8, it combines integrated wireless connectivity, four external radio modules, GPS, infrared, removable storage and a custom portrait interface in one portable device.
 
-The interface is black and white, portrait, and built around a five-way pad. Hold a direction and the cursor speeds up. Boot steps backward. Hold Boot to jump home.
+V2 is the successor to the [original ESP32 breadboard proof of concept](https://github.com/Arxhsz/Project-Skull-Breaker-v1). It introduces more memory, additional radios, new peripherals and a dedicated hardware configuration.
 
-## Flash the release
+**Hardware revision:** V2  
+**First public firmware release:** v1.0.0  
+**Current firmware:** [v1.0.1](https://github.com/Arxhsz/Project-SKULLBREAKER-v2/releases/tag/v1.0.1)  
+**Development:** Ongoing
 
-The [v1.0.1 release](https://github.com/Arxhsz/Project-SKULLBREAKER-v2/releases/tag/v1.0.1) has the three files the chip actually needs:
+The [web flasher](https://arxhsz.github.io/Project-SKULLBREAKER-v2/flash.html) installs v1.0.1 from Chrome or Edge. `COM5` in the command below is only an example port. This board must be flashed in DIO mode.
 
 | File | Flash address | What it is |
 | --- | --- | --- |
@@ -43,111 +45,131 @@ The [v1.0.1 release](https://github.com/Arxhsz/Project-SKULLBREAKER-v2/releases/
 | `partitions.bin` | `0x8000` | 16 MB partition table |
 | `skullbreaker-v1.0.1.bin` | `0x10000` | The firmware |
 
-Use a data USB cable and the port your board shows up as. `COM5` below is only an example.
-
 ```text
 esptool.py --chip esp32s3 --port COM5 --baud 460800 write_flash --flash_mode dio --flash_freq 80m --flash_size 16MB 0x0 bootloader.bin 0x8000 partitions.bin 0x10000 skullbreaker-v1.0.1.bin
 ```
 
-This board boots its flash in DIO. QIO loads the first piece of the bootloader and then the watchdog resets the chip. If `esptool.py` is not on your PATH, PlatformIO's copy works the same way:
+> **Authorized use only:** This project is intended for education, electronics research, defensive diagnostics and controlled testing on equipment you own or have explicit permission to test. Some firmware functions can affect nearby systems. Follow applicable radio regulations, privacy laws and testing restrictions. Do not use the device to disrupt communications or access third-party systems.
 
-```text
-pio pkg exec -p tool-esptoolpy -- esptool.py --chip esp32s3 --port COM5 write_flash --flash_mode dio --flash_freq 80m --flash_size 16MB 0x0 bootloader.bin 0x8000 partitions.bin 0x10000 skullbreaker-v1.0.1.bin
-```
+## Platform capabilities
+
+| Module | Diagnostic and research capabilities |
+| --- | --- |
+| Wi-Fi | Network surveys, channel activity, frame statistics, security configuration observations and signal monitoring |
+| Bluetooth LE | Advertisement surveys, manufacturer identification and device observations |
+| 2.4 GHz | Dual-radio channel activity visualization and interference observations |
+| Sub-GHz | Frequency surveys, RSSI visualization and signal inspection |
+| GPS | Live position, satellite view, time synchronization and location logging |
+| Infrared | Remote-control signal inspection and owner-device experimentation |
+| Files | On-device microSD file browser |
+| Settings | Display, themes, screensavers, audio, LED, battery and storage configuration |
+
+The external nRF24 radios measure threshold-based activity rather than raw IQ samples. Skull Breaker is a multi-radio diagnostic platform, not a calibrated spectrum analyzer or a general-purpose SDR.
+
+See the [field manual](https://arxhsz.github.io/Project-SKULLBREAKER-v2/) for the documented interface and module overview.
 
 ## Hardware
 
-| Part | What this build uses |
+| Component | V2 configuration |
 | --- | --- |
-| MCU | ESP32-S3 N16R8, 16 MB flash, 8 MB PSRAM |
-| Display | ILI9341, 240 by 320, upright, colors left alone |
-| 2.4 GHz | Two nRF24 radios with PA/LNA. Radio A shares the display SPI bus. Radio B has its own. |
-| Sub-GHz | Two CC1101 radios on the display SPI bus, each with its own chip select |
-| GPS | Serial GPS. The module TX goes to GPIO 16, and GPIO 20 talks back. |
-| Infrared | Transmit on GPIO 2, receive on GPIO 39, 38 kHz carrier |
-| Storage | MicroSD on the display SPI bus, plus a 1 MB filesystem in flash |
-| Power | 3000 mAh pack. Voltage divider on GPIO 19. Charger sense on GPIO 38. |
-| Input | Five-way pad, active low. Left and right are swapped on the installed board. |
-| Light and sound | Backlight MOSFET on GPIO 18, buzzer on GPIO 21, status LED on GPIO 48 |
+| Microcontroller | ESP32-S3 N16R8 |
+| Flash / PSRAM | 16 MB / 8 MB |
+| Display | ILI9341, 240 × 320, portrait |
+| Integrated wireless | 2.4 GHz Wi-Fi and Bluetooth LE |
+| External 2.4 GHz | 2 × nRF24 PA/LNA modules |
+| Sub-GHz | 2 × CC1101 modules |
+| GPS | UART GPS module |
+| Infrared | 38 kHz transmitter and demodulated receiver |
+| Storage | MicroSD + 1 MB internal LittleFS partition |
+| Battery | 3,000 mAh pack with voltage and charger sensing |
+| Controls | Five-way navigation pad and Boot button |
+| Indicators | Backlight, buzzer and WS2812 status LED |
+
+### Hardware reference
+
+The display, microSD, nRF24 Radio A and both CC1101 modules share the primary SPI bus. nRF24 Radio B uses a separate SPI controller. The firmware manages shared peripheral ownership.
+
+Use the [V2 pinout reference](https://arxhsz.github.io/Project-SKULLBREAKER-v2/pinout.html) and [BoardConfig.h](include/BoardConfig.h) for the existing board's wiring and electrical configuration. V2 firmware is specific to this hardware revision.
+
+## Interface
+
+The interface is designed for a compact 240 × 320 screen, with a monochrome aesthetic, a persistent status bar and direct physical navigation.
+
+| Control | Action |
+| --- | --- |
+| Up / Down | Navigate menu items and scroll |
+| Left / Right | Change applicable settings or views |
+| Select | Open the selected item or confirm an action |
+| Boot | Return to the previous screen |
+| Hold Boot | Return to the home screen |
+| Hold a direction | Accelerated navigation |
+
+The home screen contains Wi-Fi, Bluetooth, Sub-GHz, 2.4 GHz, Tools, Files and Settings.
+
+[Interface documentation](https://arxhsz.github.io/Project-SKULLBREAKER-v2/interface.html)
+
+## Documentation
+
+| Section | Reference |
+| --- | --- |
+| Getting started | [Field manual](https://arxhsz.github.io/Project-SKULLBREAKER-v2/) |
+| Hardware | [Pinout](https://arxhsz.github.io/Project-SKULLBREAKER-v2/pinout.html) |
+| Navigation | [Interface](https://arxhsz.github.io/Project-SKULLBREAKER-v2/interface.html) |
+| Configuration | [System](https://arxhsz.github.io/Project-SKULLBREAKER-v2/system.html) |
+| Firmware | [Releases](https://github.com/Arxhsz/Project-SKULLBREAKER-v2/releases) |
+
+The public release and development source may differ while improvements are being tested. Refer to the release notes for version-specific information.
+
+## Source structure
 
 ```text
-TFT   DC 9    CS 10    MOSI 11    SCK 12    MISO 13    RST 14
-SD    CS 8
-Backlight 18, active low
-Pad   UP 4    DOWN 5    LEFT 6    RIGHT 7    SELECT 15    BOOT 0
-GPS   RX 16   TX 20
-Buzzer 21
-LED   48
-Battery ADC 19
-Charger detect 38
-nRF24 A   CE 40   CSN 41
-nRF24 B   SCK 45  MISO 3   MOSI 46   CE 42   CSN 47
-CC1101 A  CS 1    GDO0 40
-CC1101 B  CS 17   GDO0 42
-IR TX 2   IR RX 39
+Project-SKULLBREAKER-v2/
+├── include/                 Board configuration and shared interfaces
+├── src/
+│   ├── bluetooth/           Bluetooth subsystem
+│   ├── radio/               External radios and resource management
+│   ├── system/              Battery and status LED services
+│   ├── ui/                  Interface, rendering and navigation
+│   ├── wifi/                Wi-Fi subsystem
+│   └── main.cpp             Application initialization and services
+├── data/                    Default configuration and theme assets
+├── sdcard/                  On-device assets and reference databases
+├── docs/                    GitHub Pages documentation
+├── IMG/                     Project branding
+├── platformio.ini           PlatformIO configuration
+└── skullbreaker_16MB.csv     Flash partition layout
 ```
 
-Radio A, both CC1101 modules, the display, and the SD card share one SPI bus. Only one chip select is active at a time. Radio B stays on the second SPI controller so a 2.4 GHz scan does not have to fight the screen.
+### Development environment
 
-## What it does
+- PlatformIO, environment `skullbreaker`
+- Espressif32 6.12.0
+- Arduino framework and C++17
+- Pinned GFX, TinyGPSPlus, NeoPixel, NimBLE, IRremote and RF24 dependencies
+- DIO flash mode and OPI PSRAM
 
-The home row is Wi-Fi, Bluetooth, Sub-GHz, 2.4 GHz, Tools, Files, and Settings.
+The authoritative build settings are in [platformio.ini](platformio.ini). Do not assume firmware for another ESP32-S3 board is compatible with the V2 hardware.
 
-Wi-Fi and Bluetooth each open into a survey page and a transmit page. The surveys cover access points, stations, probes, channels, vendors, BLE advertisements, and Find My tags that happen to be nearby. The transmit pages are the same families version 1 already had: beacon and portal tools, deauthentication, Bluetooth popup spam, and a spoofer. Sub-GHz can watch a frequency, save a capture, replay a file you recorded, or hold a carrier. The 2.4 GHz side is a dual-radio spectrum view plus a jammer and Proto Kill.
+## Project evolution
 
-Tools is where the extra hardware lives.
+| Generation | Status | Description |
+| --- | --- | --- |
+| V1 | Previous generation | Original ESP32 proof of concept |
+| V2 | Current hardware | ESP32-S3, four external radios, GPS, IR and custom UI |
+| V3 | Planned | Next-generation hardware and interface; specifications are not final |
 
-- GPS shows a live fix, a satellite view, and a wardrive log. The status-bar clock can follow GPS, and the timezone is a setting, not a footer note.
-- Find My broadcasts an advertisement key you put on the SD card at `/tools/findmy/keys`. It is for a tag or item you own. The radio gives the key up when Wi-Fi or Bluetooth needs the chip, then comes back.
-- Infrared learns, inspects, and replays remotes.
-- Rubber Ducky runs payload files you saved, over USB HID or BLE HID.
+The focus for V2 development is stability, maintainability, interface consistency and reliable hardware operation. Planned improvements are not part of the current public firmware until released.
 
-Files is the SD browser. The first 64 marked files can be deleted together. Settings covers the display, sounds, the status LED, battery, storage, and the radio options. The display page has brightness, the screen saver, a dark or light theme, and a switch for the clock in the status bar.
+## Issues and contributions
 
-Vendor names come from the IEEE OUI table and the Bluetooth company list baked into the firmware.
+Have a bug report or a suggestion? Open an [issue](https://github.com/Arxhsz/Project-SKULLBREAKER-v2/issues).
 
-## Build from source
+For reproducible bug reports, include the firmware version, hardware revision, affected screen or subsystem, expected behavior, actual behavior and relevant sanitized logs. Do not submit private captures, credentials, device identifiers or keys.
 
-You need [PlatformIO](https://platformio.org/). From this folder:
+Review the repository's licensing status before redistributing or incorporating its source into another project.
 
-```bash
-pio run
-pio run --target upload --upload-port COM5
-pio device monitor --port COM5
-```
+---
 
-`COM5` is a stand-in. Use the port the board enumerates as, and put that in `platformio.ini` if you do not want to pass it every time:
-
-```ini
-upload_port = COM5
-monitor_port = COM5
-```
-
-The environment is `skullbreaker`. It pins espressif32 6.12.0, the GFX library, TinyGPSPlus, NeoPixel, NimBLE, IRremote, and RF24. The partition file is `skullbreaker_16MB.csv`. Flash mode stays DIO.
-
-A normal build writes `.pio/build/skullbreaker/bootloader.bin`, `partitions.bin`, and `firmware.bin`. Those are the same three files as the release. `.pio/` is gitignored on purpose.
-
-## Layout
-
-```text
-include/                 Board pins and shared headers
-src/                     Firmware
-data/                    Default theme and the authorized-use note
-sdcard/system/           OUI tables and the custom sound, LED, and saver samples
-sdcard/wifi/html/        Portal pages the firmware can load from the card
-skullbreaker_16MB.csv    Partition table
-platformio.ini           Build
-IMG/logo.png             The skull from the about screen
-```
-
-Keys do not belong in git. Advertisement keys, `.keys` files, `auth.json`, and report databases are ignored. If a path or a login has to be written down, use a placeholder such as `COM5` or `C:/Users/build/`.
-
-## A note on use
-
-This is my hardware and firmware, published so the build can be flashed and read. Use it on networks, radios, and devices you own or have permission to test. Pointing it at someone else's network, tag, or remote is on you, not on this repo.
-
-Version 1 lives at [Project-Skull-Breaker-v1](https://github.com/Arxhsz/Project-Skull-Breaker-v1). Issues and ideas for this board go in [Issues](https://github.com/Arxhsz/Project-SKULLBREAKER-v2/issues).
-
-v2 is the current board. v3 is coming.
-
-Made by [Arxhsz](https://github.com/Arxhsz).
+<p align="center"><strong>SKULL BREAKER V2</strong><br>
+Designed and developed by <a href="https://github.com/Arxhsz">Arxhsz</a>.<br>
+<sub>V1 was the proof of concept. V2 is the current platform. V3 is coming.</sub></p>
