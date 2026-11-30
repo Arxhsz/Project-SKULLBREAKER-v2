@@ -46,7 +46,6 @@ bool gChargeSessionActive = false;
 bool gChargeSocValid = false;
 uint8_t gChargeSocPercent = 0;
 uint32_t gChargeStepAnchorAt = 0;
-uint32_t gHighChargeVoltageSince = 0;
 bool gRelaxingAfterCharge = false;
 uint32_t gChargerDisconnectedAt = 0;
 bool gPostUnplugSampleAccepted = false;
@@ -64,8 +63,10 @@ uint32_t gLastDischargeSocStepAt = 0;
 // observation. sampledAtMs is the freshness field the snapshot already has.
 bool gDischargeSampleObserved = false;
 uint32_t gLastDischargeObservedAt = 0;
-// Wall-clock time excluded from the full-charge confirmation while ADC2 is held.
-uint32_t gFullConfirmPausedAt = 0;
+// Fresh-sample time already counted toward the full-charge confirmation.
+// A held ADC2 reading does not add to this.
+uint32_t gFullConfirmAccumulatedMs = 0;
+uint32_t gFullConfirmLastAccountedAt = 0;
 
 constexpr uint32_t kBatterySampleIntervalMs = 5000U;
 constexpr uint32_t kChargerSampleIntervalMs = 100U;
@@ -340,8 +341,8 @@ void startChargeSession(uint32_t now) {
   gChargeSessionActive = true;
   gRelaxingAfterCharge = false;
   gPostUnplugSampleAccepted = false;
-  gHighChargeVoltageSince = 0;
-  gFullConfirmPausedAt = 0;
+  gFullConfirmAccumulatedMs = 0;
+  gFullConfirmLastAccountedAt = 0;
   gChargeStepAnchorAt = now;
 
   if (gDischargeSocValid) {
@@ -378,8 +379,8 @@ void stopChargeSession(uint32_t now) {
   gRelaxingAfterCharge = true;
   gChargerDisconnectedAt = now;
   gPostUnplugSampleAccepted = false;
-  gHighChargeVoltageSince = 0;
-  gFullConfirmPausedAt = 0;
+  gFullConfirmAccumulatedMs = 0;
+  gFullConfirmLastAccountedAt = 0;
 
   // The charge-session estimate becomes the discharge ceiling. After the
   // terminal voltage relaxes, voltage can only move this estimate downward.
@@ -435,35 +436,30 @@ void advanceChargeEstimate(uint32_t now) {
     }
   }
 
-  // A held ADC2 voltage is not new evidence that the cell is full. Pause the
-  // confirmation clock so the stale interval is not counted, and do not start
-  // it from a reading that is already stale.
+  // Only a fresh terminal voltage may count toward full. The gap after an
+  // ADC2 hold is not evidence, including across the millis() wrap.
   if (!readingIsFresh(now)) {
-    if (gHighChargeVoltageSince != 0U && gFullConfirmPausedAt == 0U) {
-      gFullConfirmPausedAt = now;
-    }
+    gFullConfirmLastAccountedAt = 0U;
     return;
   }
 
-  if (gFullConfirmPausedAt != 0U) {
-    if (gHighChargeVoltageSince != 0U) {
-      gHighChargeVoltageSince += now - gFullConfirmPausedAt;
-    }
-    gFullConfirmPausedAt = 0U;
-  }
-
   if (gSnapshot.batteryMv >= kFullEstimateMv) {
-    if (gHighChargeVoltageSince == 0U) {
-      gHighChargeVoltageSince = now;
-    } else if (now - gHighChargeVoltageSince >= kFullVoltageConfirmMs) {
+    if (gFullConfirmLastAccountedAt != 0U) {
+      const uint32_t delta = now - gFullConfirmLastAccountedAt;
+      if (delta <= kFreshReadingMaxAgeSeconds * 1000U) {
+        gFullConfirmAccumulatedMs += delta;
+      }
+    }
+    gFullConfirmLastAccountedAt = now;
+    if (gFullConfirmAccumulatedMs >= kFullVoltageConfirmMs) {
       gChargeSocPercent = 100U;
       const uint16_t referenceMv = gPersistedSocValid
           ? gPersistedRestingMv : 4200U;
       persistSoc(now, 100U, referenceMv, true, kChargePersistPercentDelta);
     }
   } else {
-    gHighChargeVoltageSince = 0U;
-    gFullConfirmPausedAt = 0U;
+    gFullConfirmAccumulatedMs = 0U;
+    gFullConfirmLastAccountedAt = 0U;
   }
 }
 
@@ -540,20 +536,20 @@ void updateDischargeSoc(uint32_t now, uint16_t liveBatteryMv) {
 SocState resolveSoc(uint32_t now, uint16_t liveBatteryMv) {
   if (gExternalPowerStable) {
     advanceChargeEstimate(now);
-    return SocState{gChargeSocValid, true, gChargeSocPercent};
+    return publishSoc(gChargeSocValid, true, gChargeSocPercent);
   }
 
   if (gRelaxingAfterCharge) {
     const bool relaxed = now - gChargerDisconnectedAt >= kPostChargeRelaxMs;
     if (!relaxed || !gPostUnplugSampleAccepted) {
-      return SocState{gChargeSocValid, true, gChargeSocPercent};
+      return publishSoc(gChargeSocValid, true, gChargeSocPercent);
     }
     gRelaxingAfterCharge = false;
     gChargeSocValid = false;
   }
 
   updateDischargeSoc(now, liveBatteryMv);
-  return SocState{gDischargeSocValid, false, gDischargeSocPercent};
+  return publishSoc(gDischargeSocValid, false, gDischargeSocPercent);
 }
 
 void updateSnapshotSocOnly(uint32_t now) {
@@ -561,6 +557,10 @@ void updateSnapshotSocOnly(uint32_t now) {
     gSnapshot.externalPower = gExternalPowerStable;
     gSnapshot.chargingEstimate = gExternalPowerStable;
     gSnapshot.fullEstimate = false;
+    // No accepted measurement: do not leave a percent that the status bar
+    // can treat as a live state of charge.
+    gSnapshot.percentValid = false;
+    if (gSnapshot.percent > 100U) gSnapshot.percent = 100U;
     return;
   }
 
@@ -861,6 +861,10 @@ void beginBatteryMonitor() {
   gDischargeCandidatePercent = 0;
   gDischargeCandidateVotes = 0;
   gLastDischargeSocStepAt = 0;
+  gDischargeSampleObserved = false;
+  gLastDischargeObservedAt = 0;
+  gFullConfirmAccumulatedMs = 0;
+  gFullConfirmLastAccountedAt = 0;
   clearPendingStep();
 
   gLastSampleAt = millis();

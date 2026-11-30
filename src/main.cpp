@@ -3775,100 +3775,200 @@ bool startAsyncFormat() {
   return true;
 }
 
-bool readJsonBool(const char* json, const char* key, bool& value) {
-  char pattern[48]; std::snprintf(pattern, sizeof(pattern), "\"%s\"", key);
-  const char* found = std::strstr(json, pattern); if (!found) return false;
-  found = std::strchr(found, ':'); if (!found) return false; ++found;
-  while (*found == ' ' || *found == '\t') ++found;
-  if (std::strncmp(found, "true", 4) == 0) { value = true; return true; }
-  if (std::strncmp(found, "false", 5) == 0) { value = false; return true; }
+enum class SettingsField : uint8_t { Missing, Accepted, Invalid };
+
+bool jsonValueBoundary(char c) {
+  return c == '\0' || c == ',' || c == '}' || c == ' ' || c == '\t' ||
+         c == '\r' || c == '\n';
+}
+
+bool settingsObjectComplete(const char* json, size_t count) {
+  if (json == nullptr || count == 0U) return false;
+  size_t begin = 0;
+  while (begin < count) {
+    const char c = json[begin];
+    if (c != ' ' && c != '\t' && c != '\r' && c != '\n') break;
+    ++begin;
+  }
+  if (begin >= count || json[begin] != '{') return false;
+  size_t end = count;
+  while (end > begin) {
+    const char c = json[end - 1U];
+    if (c != ' ' && c != '\t' && c != '\r' && c != '\n') break;
+    --end;
+  }
+  if (end <= begin || json[end - 1U] != '}') return false;
+
+  int depth = 0;
+  bool inString = false;
+  bool escape = false;
+  for (size_t index = begin; index < end; ++index) {
+    const char c = json[index];
+    if (inString) {
+      if (escape) {
+        escape = false;
+        continue;
+      }
+      if (c == '\\') {
+        escape = true;
+        continue;
+      }
+      if (c == '"') inString = false;
+      continue;
+    }
+    if (c == '"') {
+      inString = true;
+      continue;
+    }
+    if (c == '{') {
+      ++depth;
+      continue;
+    }
+    if (c != '}') continue;
+    --depth;
+    if (depth < 0) return false;
+    if (depth == 0) {
+      for (size_t rest = index + 1U; rest < end; ++rest) {
+        const char next = json[rest];
+        if (next != ' ' && next != '\t' && next != '\r' && next != '\n') return false;
+      }
+      return true;
+    }
+  }
   return false;
 }
 
-bool readJsonUInt8(const char* json, const char* key, uint8_t& value) {
-  char pattern[48]; std::snprintf(pattern, sizeof(pattern), "\"%s\"", key);
-  const char* found = std::strstr(json, pattern); if (!found) return false;
-  found = std::strchr(found, ':'); if (!found) return false; ++found;
-  while (*found == ' ' || *found == '\t') ++found;
-  char* end = nullptr; const long parsed = std::strtol(found, &end, 10);
-  if (end == found || parsed < 0 || parsed > 255) return false;
-  value = static_cast<uint8_t>(parsed); return true;
+SettingsField findSettingsValue(const char* json, const char* key, const char*& value) {
+  char pattern[48];
+  const int wrote = std::snprintf(pattern, sizeof(pattern), "\"%s\"", key);
+  if (wrote <= 2 || static_cast<size_t>(wrote) >= sizeof(pattern)) {
+    return SettingsField::Invalid;
+  }
+  const char* found = std::strstr(json, pattern);
+  if (found == nullptr) return SettingsField::Missing;
+  const char* cursor = found + static_cast<size_t>(wrote);
+  while (*cursor == ' ' || *cursor == '\t' || *cursor == '\r' || *cursor == '\n') ++cursor;
+  if (*cursor != ':') return SettingsField::Invalid;
+  ++cursor;
+  while (*cursor == ' ' || *cursor == '\t' || *cursor == '\r' || *cursor == '\n') ++cursor;
+  value = cursor;
+  return SettingsField::Accepted;
+}
+
+SettingsField readSettingsBool(const char* json, const char* key, bool& value) {
+  const char* text = nullptr;
+  const SettingsField located = findSettingsValue(json, key, text);
+  if (located != SettingsField::Accepted) return located;
+  if (std::strncmp(text, "true", 4) == 0 && jsonValueBoundary(text[4])) {
+    value = true;
+    return SettingsField::Accepted;
+  }
+  if (std::strncmp(text, "false", 5) == 0 && jsonValueBoundary(text[5])) {
+    value = false;
+    return SettingsField::Accepted;
+  }
+  return SettingsField::Invalid;
+}
+
+SettingsField readSettingsUint8(const char* json, const char* key, uint8_t& value,
+                                uint8_t minValue, uint8_t maxValue) {
+  const char* text = nullptr;
+  const SettingsField located = findSettingsValue(json, key, text);
+  if (located != SettingsField::Accepted) return located;
+  char* end = nullptr;
+  const long parsed = std::strtol(text, &end, 10);
+  if (end == text || !jsonValueBoundary(*end)) return SettingsField::Invalid;
+  if (parsed < static_cast<long>(minValue) || parsed > static_cast<long>(maxValue)) {
+    return SettingsField::Invalid;
+  }
+  value = static_cast<uint8_t>(parsed);
+  return SettingsField::Accepted;
+}
+
+bool keepSettingsField(SettingsField field, bool& sawField) {
+  if (field == SettingsField::Invalid) return false;
+  if (field == SettingsField::Accepted) sawField = true;
+  return true;
 }
 
 bool importSettingsJson(UiSettingsSnapshot& settings) {
   if (!sdMounted) return false;
-  SharedSpiLock lock(pdMS_TO_TICKS(5000));
-  if (!lock.locked()) return false;
-  digitalWrite(TFT_CS, HIGH);
-  File file = SD.open("/settings.json", FILE_READ);
-  if (!file || file.isDirectory()) { if (file) file.close(); return false; }
   constexpr size_t kMax = 2048;
-  char json[kMax + 1]; size_t count = 0;
-  while (file.available() && count < kMax) json[count++] = static_cast<char>(file.read());
-  const bool truncated = file.available();
-  json[count] = '\0'; file.close();
-  if (truncated || count == 0 || std::strchr(json, '{') == nullptr) {
-    Serial.println("[SETTINGS] Import rejected: empty or truncated");
+  char json[kMax + 1];
+  size_t count = 0;
+  bool truncated = false;
+  {
+    // handleStorageCommand does not hold the SPI mutex. Take it once here.
+    SharedSpiLock lock(pdMS_TO_TICKS(5000));
+    if (!lock.locked()) return false;
+    digitalWrite(TFT_CS, HIGH);
+    File file = SD.open("/settings.json", FILE_READ);
+    if (!file || file.isDirectory()) {
+      if (file) file.close();
+      digitalWrite(SD_CS, HIGH);
+      return false;
+    }
+    while (count < kMax) {
+      const int byte = file.read();
+      if (byte < 0) break;
+      json[count++] = static_cast<char>(byte);
+    }
+    if (count == kMax) {
+      const int extra = file.read();
+      truncated = extra >= 0;
+    }
+    file.close();
+    digitalWrite(SD_CS, HIGH);
+  }
+
+  if (truncated || count == 0U || std::memchr(json, '\0', count) != nullptr ||
+      !settingsObjectComplete(json, count)) {
+    Serial.println("[SETTINGS] Import rejected: empty, truncated, or incomplete");
     return false;
   }
+  json[count] = '\0';
+
+  // Start from the caller's snapshot so keys absent from older files stay put.
   UiSettingsSnapshot parsed = settings;
-  bool parsedAny = false;
-  bool sawBrightness = false;
-  bool sawVolume = false;
-  uint8_t brightness = parsed.brightnessPercent;
-  uint8_t volume = parsed.soundVolumePercent;
-  parsedAny |= readJsonBool(json, "screenSaverEnabled", parsed.screenSaverEnabled);
-  parsedAny |= readJsonUInt8(json, "screenSaverTimeoutIndex", parsed.screenSaverTimeoutIndex);
-  parsedAny |= readJsonUInt8(json, "screenSaverStyleIndex", parsed.screenSaverStyleIndex);
-  sawBrightness = readJsonUInt8(json, "brightnessPercent", brightness);
-  parsedAny |= sawBrightness;
-  parsedAny |= readJsonBool(json, "soundEnabled", parsed.soundEnabled);
-  sawVolume = readJsonUInt8(json, "soundVolumePercent", volume);
-  parsedAny |= sawVolume;
-  parsedAny |= readJsonUInt8(json, "startupChime", parsed.startupChime);
-  parsedAny |= readJsonUInt8(json, "selectionChime", parsed.selectionChime);
-  parsedAny |= readJsonUInt8(json, "errorChime", parsed.errorChime);
-  parsedAny |= readJsonBool(json, "ledEnabled", parsed.ledEnabled);
-  parsedAny |= readJsonUInt8(json, "ledPinMode", parsed.ledPinMode);
-  parsedAny |= readJsonUInt8(json, "ledBrightnessPercent", parsed.ledBrightnessPercent);
-  parsedAny |= readJsonUInt8(json, "ledIdleEffect", parsed.ledIdleEffect);
-  parsedAny |= readJsonUInt8(json, "ledSniffEffect", parsed.ledSniffEffect);
-  parsedAny |= readJsonBool(json, "ledEventFlashes", parsed.ledEventFlashes);
-  parsedAny |= readJsonUInt8(json, "ledStartupEffect", parsed.ledStartupEffect);
-  parsedAny |= readJsonUInt8(json, "ledErrorEffect", parsed.ledErrorEffect);
-  if (!parsedAny ||
-      (sawBrightness && (brightness < 10U || brightness > 100U)) ||
-      (sawVolume && volume > 100U) ||
-      parsed.ledBrightnessPercent > 100U) {
-    Serial.println("[SETTINGS] Import rejected: no usable fields or out of range");
+  bool sawField = false;
+  constexpr uint8_t kSaverTimeoutMax = 4;      // 30s, 1m, 2m, 5m, 10m
+  constexpr uint8_t kSaverStyleMax = 13;       // 14 styles, including IMPORTED
+  constexpr uint8_t kChimeMax = 7;             // 8 profiles, including CUSTOM
+  constexpr uint8_t kLegacyLedPinModeMax = 2;  // GPIO48, GPIO38, OFF
+  constexpr uint8_t kLedEffectMax = 4;
+  constexpr uint8_t kLedStartupMax = 5;
+  const bool fieldsOk =
+      keepSettingsField(readSettingsBool(json, "screenSaverEnabled", parsed.screenSaverEnabled), sawField) &&
+      keepSettingsField(readSettingsUint8(json, "screenSaverTimeoutIndex", parsed.screenSaverTimeoutIndex, 0, kSaverTimeoutMax), sawField) &&
+      keepSettingsField(readSettingsUint8(json, "screenSaverStyleIndex", parsed.screenSaverStyleIndex, 0, kSaverStyleMax), sawField) &&
+      keepSettingsField(readSettingsUint8(json, "brightnessPercent", parsed.brightnessPercent, 10, 100), sawField) &&
+      keepSettingsField(readSettingsBool(json, "soundEnabled", parsed.soundEnabled), sawField) &&
+      keepSettingsField(readSettingsUint8(json, "soundVolumePercent", parsed.soundVolumePercent, 0, 100), sawField) &&
+      keepSettingsField(readSettingsUint8(json, "startupChime", parsed.startupChime, 0, kChimeMax), sawField) &&
+      keepSettingsField(readSettingsUint8(json, "selectionChime", parsed.selectionChime, 0, kChimeMax), sawField) &&
+      keepSettingsField(readSettingsUint8(json, "errorChime", parsed.errorChime, 0, kChimeMax), sawField) &&
+      keepSettingsField(readSettingsBool(json, "ledEnabled", parsed.ledEnabled), sawField) &&
+      keepSettingsField(readSettingsUint8(json, "ledPinMode", parsed.ledPinMode, 0, kLegacyLedPinModeMax), sawField) &&
+      keepSettingsField(readSettingsUint8(json, "ledBrightnessPercent", parsed.ledBrightnessPercent, 0, 100), sawField) &&
+      keepSettingsField(readSettingsUint8(json, "ledIdleEffect", parsed.ledIdleEffect, 0, kLedEffectMax), sawField) &&
+      keepSettingsField(readSettingsUint8(json, "ledSniffEffect", parsed.ledSniffEffect, 0, kLedEffectMax), sawField) &&
+      keepSettingsField(readSettingsBool(json, "ledEventFlashes", parsed.ledEventFlashes), sawField) &&
+      keepSettingsField(readSettingsUint8(json, "ledStartupEffect", parsed.ledStartupEffect, 0, kLedStartupMax), sawField) &&
+      keepSettingsField(readSettingsUint8(json, "ledErrorEffect", parsed.ledErrorEffect, 0, kLedEffectMax), sawField);
+  if (!fieldsOk || !sawField) {
+    Serial.println("[SETTINGS] Import rejected: incomplete or out of range");
     return false;
   }
-  parsed.brightnessPercent = brightness;
-  parsed.soundVolumePercent = volume;
   settings = parsed;
   Serial.println("[SETTINGS] Import accepted from /settings.json");
   return true;
 }
 
-bool writeSettingsLine(File& file, const char* line) {
-  if (line == nullptr) return false;
-  const size_t wrote = file.print(line);
-  return wrote == std::strlen(line);
-}
-
 bool exportSettingsJson(const UiSettingsSnapshot& settings) {
   if (!sdMounted) return false;
-  SharedSpiLock lock(pdMS_TO_TICKS(5000));
-  if (!lock.locked()) return false;
-  digitalWrite(TFT_CS, HIGH);
-  constexpr const char* kTempPath = "/settings.json.tmp";
-  constexpr const char* kBackupPath = "/settings.json.bak";
-  constexpr const char* kFinalPath = "/settings.json";
-  if (SD.exists(kTempPath)) SD.remove(kTempPath);
-  File file = SD.open(kTempPath, FILE_WRITE);
-  if (!file) return false;
-  char body[640];
-  std::snprintf(body, sizeof(body),
+  char body[768];
+  const int length = std::snprintf(
+      body, sizeof(body),
       "{\n"
       "  \"screenSaverEnabled\": %s,\n"
       "  \"screenSaverTimeoutIndex\": %u,\n"
@@ -3889,43 +3989,104 @@ bool exportSettingsJson(const UiSettingsSnapshot& settings) {
       "  \"ledErrorEffect\": %u\n"
       "}\n",
       settings.screenSaverEnabled ? "true" : "false",
-      settings.screenSaverTimeoutIndex,
-      settings.screenSaverStyleIndex,
-      settings.brightnessPercent,
+      static_cast<unsigned>(settings.screenSaverTimeoutIndex),
+      static_cast<unsigned>(settings.screenSaverStyleIndex),
+      static_cast<unsigned>(settings.brightnessPercent),
       settings.soundEnabled ? "true" : "false",
-      settings.soundVolumePercent,
-      settings.startupChime,
-      settings.selectionChime,
-      settings.errorChime,
+      static_cast<unsigned>(settings.soundVolumePercent),
+      static_cast<unsigned>(settings.startupChime),
+      static_cast<unsigned>(settings.selectionChime),
+      static_cast<unsigned>(settings.errorChime),
       settings.ledEnabled ? "true" : "false",
-      settings.ledPinMode,
-      settings.ledBrightnessPercent,
-      settings.ledIdleEffect,
-      settings.ledSniffEffect,
+      static_cast<unsigned>(settings.ledPinMode),
+      static_cast<unsigned>(settings.ledBrightnessPercent),
+      static_cast<unsigned>(settings.ledIdleEffect),
+      static_cast<unsigned>(settings.ledSniffEffect),
       settings.ledEventFlashes ? "true" : "false",
-      settings.ledStartupEffect,
-      settings.ledErrorEffect);
-  const bool wrote = writeSettingsLine(file, body);
-  file.close();
-  if (!wrote) {
+      static_cast<unsigned>(settings.ledStartupEffect),
+      static_cast<unsigned>(settings.ledErrorEffect));
+  if (length < 4 || static_cast<size_t>(length) >= sizeof(body) ||
+      body[0] != '{' || body[static_cast<size_t>(length) - 2U] != '}' ||
+      body[static_cast<size_t>(length) - 1U] != '\n') {
+    Serial.println("[SETTINGS] Export failed before opening /settings.json");
+    return false;
+  }
+
+  // The original file moves only after the temporary file reads back identically.
+  SharedSpiLock lock(pdMS_TO_TICKS(5000));
+  if (!lock.locked()) return false;
+  digitalWrite(TFT_CS, HIGH);
+  constexpr const char* kTempPath = "/settings.json.tmp";
+  constexpr const char* kBackupPath = "/settings.json.bak";
+  constexpr const char* kFinalPath = "/settings.json";
+
+  auto discardTemp = [&](const char* message) {
     SD.remove(kTempPath);
-    Serial.println("[SETTINGS] Export failed while writing the temporary file");
+    digitalWrite(SD_CS, HIGH);
+    Serial.println(message);
+    return false;
+  };
+
+  if (SD.exists(kTempPath) && !SD.remove(kTempPath)) {
+    digitalWrite(SD_CS, HIGH);
+    Serial.println("[SETTINGS] Export failed; /settings.json was not replaced");
+    return false;
+  }
+
+  File file = SD.open(kTempPath, FILE_WRITE);
+  if (!file || file.isDirectory()) {
+    if (file) file.close();
+    return discardTemp("[SETTINGS] Export failed; /settings.json was not replaced");
+  }
+  const size_t wrote = file.write(reinterpret_cast<const uint8_t*>(body),
+                                  static_cast<size_t>(length));
+  file.flush();
+  file.close();
+  if (wrote != static_cast<size_t>(length)) {
+    return discardTemp("[SETTINGS] Export failed; /settings.json was not replaced");
+  }
+
+  bool matches = false;
+  File verify = SD.open(kTempPath, FILE_READ);
+  if (verify && !verify.isDirectory() && verify.size() == static_cast<size_t>(length)) {
+    matches = true;
+    size_t offset = 0;
+    uint8_t chunk[64];
+    while (offset < static_cast<size_t>(length)) {
+      const size_t want = std::min(sizeof(chunk), static_cast<size_t>(length) - offset);
+      const size_t got = verify.read(chunk, want);
+      if (got != want || std::memcmp(chunk, body + offset, want) != 0) {
+        matches = false;
+        break;
+      }
+      offset += got;
+    }
+  }
+  if (verify) verify.close();
+  if (!matches) {
+    return discardTemp("[SETTINGS] Export failed; /settings.json was not replaced");
+  }
+
+  const bool hadOriginal = SD.exists(kFinalPath);
+  if (hadOriginal) {
+    if (SD.exists(kBackupPath) && !SD.remove(kBackupPath)) {
+      return discardTemp("[SETTINGS] Export failed; /settings.json was not replaced");
+    }
+    if (!SD.rename(kFinalPath, kBackupPath)) {
+      return discardTemp("[SETTINGS] Export failed; /settings.json was not replaced");
+    }
+  }
+  if (!SD.rename(kTempPath, kFinalPath)) {
+    const bool restored = !hadOriginal || SD.rename(kBackupPath, kFinalPath);
+    SD.remove(kTempPath);
+    digitalWrite(SD_CS, HIGH);
+    Serial.println(restored
+                       ? "[SETTINGS] Export failed; /settings.json was not replaced"
+                       : "[SETTINGS] Export failed; previous settings left at /settings.json.bak");
     return false;
   }
   if (SD.exists(kBackupPath)) SD.remove(kBackupPath);
-  const bool hadOriginal = SD.exists(kFinalPath);
-  if (hadOriginal && !SD.rename(kFinalPath, kBackupPath)) {
-    SD.remove(kTempPath);
-    Serial.println("[SETTINGS] Export failed while saving the previous file");
-    return false;
-  }
-  if (!SD.rename(kTempPath, kFinalPath)) {
-    if (hadOriginal) SD.rename(kBackupPath, kFinalPath);
-    SD.remove(kTempPath);
-    Serial.println("[SETTINGS] Export failed while replacing the settings file");
-    return false;
-  }
-  if (hadOriginal) SD.remove(kBackupPath);
+  digitalWrite(SD_CS, HIGH);
   Serial.println("[SETTINGS] Exported /settings.json");
   return true;
 }
@@ -4041,6 +4202,7 @@ bool handleStorageCommand(StorageCommand command, StorageSnapshot& snapshot,
 
 
 bool safeSdPath(const char* path) {
+  // "." and ".." are rejected only as whole segments, so "my..notes.txt" stays valid.
   if (path == nullptr || path[0] != '/' || std::strlen(path) >= 241U) return false;
   if (std::strchr(path, '\\') != nullptr) return false;
   const char* cursor = path;

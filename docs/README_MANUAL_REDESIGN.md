@@ -1,0 +1,3 @@
+# Field manual redesign
+
+Monochrome static documentation; shared CSS, local search, responsive navigation and native-pixel menu previews. The menu data uses the 5×7 font extracted from MainMenu.cpp blob 5039f6a304be3eaef86bb02f89303935c868fe46, and the menu geometry is transcribed from its draw functions. Canvas previews are source-derived browser reproductions of selected menu states, not hardware captures or exact pixel-verified renders; status sample values are illustrative. Running application screenshots are deliberately omitted pending real hardware captures or a renderer harness. No firmware binaries or manifest changed. The manual avoids operational guidance for disruptive functions. Existing URLs preserved.

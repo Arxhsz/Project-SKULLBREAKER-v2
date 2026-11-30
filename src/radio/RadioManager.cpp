@@ -89,7 +89,8 @@ void resumeBackgroundBleAfterForeground() {
 // because the resume hook is allowed to take that mutex again.
 bool foregroundRadioFullyReleasedLocked() {
   return gOwnerTask == nullptr && gCurrentState == RadioState::OFF &&
-         !gStackInitialized && !gWifiStackStarted;
+         !gStackInitialized && !gWifiStackStarted &&
+         esp_bt_controller_get_status() == ESP_BT_CONTROLLER_STATUS_IDLE;
 }
 
 void unlockStateResumeIfAbandoned(bool abandonedStart) {
@@ -253,10 +254,11 @@ void stopWifiInternalLocked() {
   WiFi.disconnect(true, false);
   WiFi.scanDelete();
 
-  // softAPdisconnect(true) / disconnect(true) already stop and deinit the
-  // driver when they disable the last interface. A direct esp_wifi_deinit()
-  // here runs that teardown a second time. WiFi.mode(OFF) still shuts down a
-  // driver that those calls left up, and it is a no-op when they did not.
+  // disconnect(true) deinits when it disables the last interface. A later
+  // esp_wifi_deinit() runs that teardown again and leaves the Arduino driver
+  // flags set. WiFi.mode(OFF) is the single remaining teardown: it shuts the
+  // driver down when those calls left it up, and it does not deinit again
+  // when they already did.
   if (!WiFi.mode(WIFI_OFF)) {
     Serial.println("[RADIO] WiFi mode OFF failed during stop");
   }
@@ -388,7 +390,9 @@ bool initBleHostLocked() {
 
   if (!NimBLEDevice::init("")) {
     gCurrentState = RadioState::ERROR;
-    rollbackToOffLocked("ROLLBACK: BLE init failed", false, false, true);
+    // Init can return after the controller is enabled and before NimBLE marks
+    // itself initialized. Idle that controller before the failure unwind.
+    rollbackToOffLocked("ROLLBACK: BLE init failed", true, false, false);
     return false;
   }
 
@@ -445,8 +449,7 @@ bool coldRestartBleLocked(uint32_t offTimeMs, bool clearScanConfiguration) {
     gStackInitialized = false;
     clearBleCachesLocked(clearScanConfiguration);
     gCurrentState = RadioState::ERROR;
-    rollbackToOffLocked("ROLLBACK: BLE cold init failed", false, false,
-                        clearScanConfiguration);
+    rollbackToOffLocked("ROLLBACK: BLE cold init failed", true, false, false);
     return false;
   }
 
