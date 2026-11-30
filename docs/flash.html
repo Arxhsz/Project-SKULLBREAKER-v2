@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Flash // Skull Breaker V2</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js"></script>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="index.html"><img src="logo.png" alt=""><span>SKULL BREAKER<small>FIELD MANUAL</small></span></a>
+      <div class="board">ESP32-S3 N16R8</div>
+    </header>
+    <nav class="nav">
+      <a href="index.html">Manual</a>
+      <a href="interface.html">Interface</a>
+      <a href="wifi.html">Wi-Fi</a>
+      <a href="bluetooth.html">Bluetooth</a>
+      <a href="subghz.html">Sub-GHz</a>
+      <a href="ghz24.html">2.4 GHz</a>
+      <a href="tools.html">Tools</a>
+      <a href="system.html">System</a>
+      <a href="pinout.html">Pinout</a>
+      <a href="flash.html" aria-current="page">Flash</a>
+    </nav>
+    <div class="pagehead">
+      <div>
+        <div class="kicker">09 // INSTALL</div>
+        <h1>WEB FLASHER</h1>
+        <p>Installs Skull Breaker V2 firmware v1.0.0 onto an ESP32-S3 N16R8. Chrome or Edge, a data USB cable, and the serial port the board enumerates as. Firefox cannot open the port.</p>
+      </div>
+    </div>
+    <section class="panel">
+      <div class="install">
+        <esp-web-install-button manifest="firmware/manifest.json">
+          <button slot="activate">INSTALL v1.0.0</button>
+        </esp-web-install-button>
+        <p class="note">The image is built for DIO flash, 16 MB. If the installer asks about erasing, erasing clears saved settings on the chip. The port name on your machine is whatever the OS assigns. COM5 in the README is only an example.</p>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>WHAT GETS WRITTEN</h2>
+      <div class="rows">
+        <div class="row"><b>0x0</b><span>bootloader.bin</span></div>
+        <div class="row"><b>0x8000</b><span>partitions.bin, the 16 MB table</span></div>
+        <div class="row"><b>0x10000</b><span>skullbreaker-v1.0.0.bin, the firmware</span></div>
+      </div>
+      <p>Same three files as the <a href="https://github.com/Arxhsz/Project-SKULLBREAKER-v2/releases/tag/v1.0.0">v1.0.0 release</a>. After it reboots, the about screen should read Skull Breaker V2, firmware v1.0.0, on an ESP32-S3 N16R8.</p>
+    </section>
+    <aside class="next">
+      <span>NOW</span><strong>v2 firmware v1.0.0.</strong>
+      <span>NEXT</span><strong>v3 is coming.</strong>
+    </aside>
+    <footer class="foot">SKULL BREAKER V2 // ESP32-S3 N16R8 // v3 IS COMING</footer>
+  </div>
+</body>
+</html>

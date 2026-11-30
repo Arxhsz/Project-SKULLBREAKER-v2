@@ -5,7 +5,7 @@
 <h1 align="center">Skull Breaker V2</h1>
 
 <p align="center">
-  Handheld ESP32-S3 firmware for Wi-Fi, Bluetooth, 2.4 GHz, sub-GHz, GPS, and infrared.
+  Handheld firmware for the ESP32-S3 N16R8. Wi-Fi, Bluetooth, 2.4 GHz, sub-GHz, GPS, and infrared.
 </p>
 
 <p align="center">
@@ -16,18 +16,20 @@
 </p>
 
 <p align="center">
-  <a href="#flash-the-release">Flash</a>
+  <a href="https://arxhsz.github.io/Project-SKULLBREAKER-v2/">Manual</a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://arxhsz.github.io/Project-SKULLBREAKER-v2/flash.html">Web flasher</a>
+  &nbsp;&middot;&nbsp;
+  <a href="https://arxhsz.github.io/Project-SKULLBREAKER-v2/pinout.html">Pinout</a>
   &nbsp;&middot;&nbsp;
   <a href="#hardware">Hardware</a>
-  &nbsp;&middot;&nbsp;
-  <a href="#what-it-does">What it does</a>
-  &nbsp;&middot;&nbsp;
-  <a href="#build-from-source">Build</a>
   &nbsp;&middot;&nbsp;
   <a href="https://github.com/Arxhsz/Project-Skull-Breaker-v1">Version 1</a>
 </p>
 
-Skull Breaker V2 is the board that followed the [version 1 proof of concept](https://github.com/Arxhsz/Project-Skull-Breaker-v1). Version 1 was a normal ESP32 on a breadboard. This one is an ESP32-S3 with 16 MB of flash, 8 MB of PSRAM, a second 2.4 GHz radio, a second sub-GHz radio, GPS, and infrared. The on-screen name is Skull Breaker V2. The first public firmware build is v1.0.0.
+Skull Breaker V2 is the board that followed the [version 1 proof of concept](https://github.com/Arxhsz/Project-Skull-Breaker-v1). Version 1 was a normal ESP32 on a breadboard. This one is an ESP32-S3 N16R8: 16 MB of flash, 8 MB of PSRAM, a second 2.4 GHz radio, a second sub-GHz radio, GPS, and infrared. The on-screen name is Skull Breaker V2. The first public firmware build is v1.0.0.
+
+The [field manual](https://arxhsz.github.io/Project-SKULLBREAKER-v2/) walks through every module, the [pinout sheet](https://arxhsz.github.io/Project-SKULLBREAKER-v2/pinout.html) is the wiring card, and the [web flasher](https://arxhsz.github.io/Project-SKULLBREAKER-v2/flash.html) installs v1.0.0 from Chrome or Edge.
 
 The interface is black and white, portrait, and built around a five-way pad. Hold a direction and the cursor speeds up. Boot steps backward. Hold Boot to jump home.
 
@@ -145,5 +147,7 @@ Keys do not belong in git. Advertisement keys, `.keys` files, `auth.json`, and r
 This is my hardware and firmware, published so the build can be flashed and read. Use it on networks, radios, and devices you own or have permission to test. Pointing it at someone else's network, tag, or remote is on you, not on this repo.
 
 Version 1 lives at [Project-Skull-Breaker-v1](https://github.com/Arxhsz/Project-Skull-Breaker-v1). Issues and ideas for this board go in [Issues](https://github.com/Arxhsz/Project-SKULLBREAKER-v2/issues).
+
+v2 is the current board. v3 is coming.
 
 Made by [Arxhsz](https://github.com/Arxhsz).

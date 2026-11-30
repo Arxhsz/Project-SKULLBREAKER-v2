@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Sub-GHz // Skull Breaker V2</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="index.html"><img src="logo.png" alt=""><span>SKULL BREAKER<small>FIELD MANUAL</small></span></a>
+      <div class="board">ESP32-S3 N16R8</div>
+    </header>
+    <nav class="nav">
+      <a href="index.html">Manual</a>
+      <a href="interface.html">Interface</a>
+      <a href="wifi.html">Wi-Fi</a>
+      <a href="bluetooth.html">Bluetooth</a>
+      <a href="subghz.html" aria-current="page">Sub-GHz</a>
+      <a href="ghz24.html">2.4 GHz</a>
+      <a href="tools.html">Tools</a>
+      <a href="system.html">System</a>
+      <a href="pinout.html">Pinout</a>
+      <a href="flash.html">Flash</a>
+    </nav>
+    <div class="pagehead">
+      <img src="icons/subghz.svg" alt="">
+      <div>
+        <div class="kicker">03 // SUB-GHZ</div>
+        <h1>SUB-GHZ</h1>
+        <p>Two CC1101 radios on the same SPI bus as the display, each with its own chip select. The antenna icon is the module mark. Sniffers / SDR only receives. Transmissions sends.</p>
+      </div>
+    </div>
+    <section class="panel">
+      <h2>RECEIVE</h2>
+      <div class="rows">
+        <div class="row"><b>FREQ ANALYZER</b><span>A tuned spectrum and a waterfall of the signal in front of the antenna.</span></div>
+        <div class="row"><b>SIGNAL HUNTER</b><span>Locks onto a peak and follows it in a narrower window.</span></div>
+        <div class="row"><b>PULSE SCOPE</b><span>Live RSSI drawn as a time-domain trace.</span></div>
+        <div class="row"><b>BAND SURVEY</b><span>Walks the usual bands the screen lists: 315, 433, 868, and 915 MHz.</span></div>
+        <div class="row"><b>RAW MONITOR</b><span>The baseband as the radio hears it, before it is turned into a saved file.</span></div>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>TRANSMIT</h2>
+      <p>Three tools. Select opens the one you highlighted.</p>
+      <div class="rows">
+        <div class="row"><b>JAMMER</b><span>Holds a carrier on the CC1101. Select starts it, and Boot stops it on the way out.</span></div>
+        <div class="row"><b>REPLAY</b><span>Listens, then plays back a capture you just made from a remote you own.</span></div>
+        <div class="row"><b>SAVED FILES</b><span>Loads a .sub file from the card and transmits that recording.</span></div>
+      </div>
+      <p>The frequency rows step through the set stored in the firmware: 315, 390, 433.92, 434.42, 868, and 915 MHz. Left and right change the row. This is for your own remotes and sensors.</p>
+    </section>
+    <footer class="foot">SKULL BREAKER V2 // ESP32-S3 N16R8 // v3 IS COMING</footer>
+  </div>
+</body>
+</html>

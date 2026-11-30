@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Interface // Skull Breaker V2</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="index.html"><img src="logo.png" alt=""><span>SKULL BREAKER<small>FIELD MANUAL</small></span></a>
+      <div class="board">ESP32-S3 N16R8</div>
+    </header>
+    <nav class="nav">
+      <a href="index.html">Manual</a>
+      <a href="interface.html" aria-current="page">Interface</a>
+      <a href="wifi.html">Wi-Fi</a>
+      <a href="bluetooth.html">Bluetooth</a>
+      <a href="subghz.html">Sub-GHz</a>
+      <a href="ghz24.html">2.4 GHz</a>
+      <a href="tools.html">Tools</a>
+      <a href="system.html">System</a>
+      <a href="pinout.html">Pinout</a>
+      <a href="flash.html">Flash</a>
+    </nav>
+    <div class="pagehead">
+      <img src="icons/settings.svg" alt="">
+      <div>
+        <div class="kicker">00 // INTERFACE</div>
+        <h1>THE SCREEN</h1>
+        <p>Portrait, 240 by 320, black and white unless you switch the theme. The skull on the about page and the idle screen is the same mark used in this manual.</p>
+      </div>
+    </div>
+    <div class="device" aria-hidden="true">
+      <div class="statusbar"><span>SD</span><span>14:02</span><span>BAT</span></div>
+      <div class="homegrid">
+        <div class="tile"><img src="icons/wifi.svg" alt="">WI-FI</div>
+        <div class="tile"><img src="icons/bluetooth.svg" alt="">BLE</div>
+        <div class="tile"><img src="icons/subghz.svg" alt="">SUB</div>
+        <div class="tile"><img src="icons/ghz24.svg" alt="">2.4</div>
+        <div class="tile"><img src="icons/tools.svg" alt="">TOOLS</div>
+        <div class="tile"><img src="icons/files.svg" alt="">FILES</div>
+      </div>
+      <div class="settingsbar">SETTINGS</div>
+    </div>
+    <section class="panel">
+      <h2>HOME</h2>
+      <p>Six tiles and a settings strip. Wi-Fi, Bluetooth, Sub-GHz, 2.4 GHz, Tools, and Files. Settings sits on its own row because it is where the clock, theme, sound, and radio options live. The header on the home screen reads V2 // SELECT MODULE.</p>
+    </section>
+    <section class="panel">
+      <h2>STATUS BAR</h2>
+      <p>A thin bar across the top. SD on the left, the clock in the middle, battery on the right. The SD mark is there when the card is mounted. The battery body is the pack estimate, and the charger sense on GPIO 38 can show that a supply is present. The clock can be hidden. When GPS sync is on, a valid fix updates it. The zone is chosen in GPS settings, in 30 minute steps. The clock is saved, so it is still there after you leave a tool. It does not keep ticking while the board is fully powered off. There is no backup RTC.</p>
+    </section>
+    <section class="panel">
+      <h2>PAD</h2>
+      <div class="rows">
+        <div class="row"><b>UP / DOWN</b><span>Move the highlight. In a list, up and down scroll.</span></div>
+        <div class="row"><b>LEFT / RIGHT</b><span>Change the value on a settings row. The pad on this build is mirrored, and the firmware swaps left and right so the direction you press is the direction the cursor goes.</span></div>
+        <div class="row"><b>HOLD A DIRECTION</b><span>After a short pause the highlight starts repeating, then speeds up the longer you hold it. Select and Boot do not repeat that way.</span></div>
+        <div class="row"><b>SELECT</b><span>Open the highlighted tile, or start and stop the tool you are in. A long press, about three quarters of a second, resniffs the Wi-Fi and Bluetooth surveys.</span></div>
+        <div class="row"><b>BOOT</b><span>A tap goes back one screen. Hold it for about a second and you drop straight home.</span></div>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>LOOK</h2>
+      <p>Settings, Display. Brightness, screen saver, timeout, saver style, a custom saver from the card, a preview, theme, and status time. Theme is dark or light. Status time is shown or hidden. Saver styles include the terminal, the ascii skull, a blank screen, a cube, and an imported frame. Timeouts run from 30 seconds to 10 minutes.</p>
+      <p>The footer on a tool is two hints, kept from colliding. Typical text is BOOT: BACK on one side and SELECT: OPEN or SELECT: START on the other. If a line does not fit, it is cut instead of drawn through the other hint.</p>
+    </section>
+    <footer class="foot">SKULL BREAKER V2 // ESP32-S3 N16R8 // v3 IS COMING</footer>
+  </div>
+</body>
+</html>

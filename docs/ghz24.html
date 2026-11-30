@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>2.4 GHz // Skull Breaker V2</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="index.html"><img src="logo.png" alt=""><span>SKULL BREAKER<small>FIELD MANUAL</small></span></a>
+      <div class="board">ESP32-S3 N16R8</div>
+    </header>
+    <nav class="nav">
+      <a href="index.html">Manual</a>
+      <a href="interface.html">Interface</a>
+      <a href="wifi.html">Wi-Fi</a>
+      <a href="bluetooth.html">Bluetooth</a>
+      <a href="subghz.html">Sub-GHz</a>
+      <a href="ghz24.html" aria-current="page">2.4 GHz</a>
+      <a href="tools.html">Tools</a>
+      <a href="system.html">System</a>
+      <a href="pinout.html">Pinout</a>
+      <a href="flash.html">Flash</a>
+    </nav>
+    <div class="pagehead">
+      <img src="icons/ghz24.svg" alt="">
+      <div>
+        <div class="kicker">04 // 2.4 GHZ</div>
+        <h1>2.4 GHZ</h1>
+        <p>Two nRF24 radios with external PA/LNA. Radio A shares the display SPI bus. Radio B has its own controller, so a scan does not have to stop the screen. The bar icon is the module mark. Surveys listen. The attack page transmits.</p>
+      </div>
+    </div>
+    <section class="panel">
+      <h2>SURVEYS</h2>
+      <div class="rows">
+        <div class="row"><b>2.4GHZ ANALYZER</b><span>A wide waterfall, built from repeated passes across the band.</span></div>
+        <div class="row"><b>INTERFERENCE ALERT</b><span>Flags a sudden change in wideband energy.</span></div>
+        <div class="row"><b>CHANNEL OCCUPANCY</b><span>How busy each channel looks from the radio's own carrier sense.</span></div>
+        <div class="row"><b>BURST MONITOR</b><span>Short pulses of activity across the channels.</span></div>
+        <div class="row"><b>QUIET CHANNELS</b><span>The channels with the least measured occupancy.</span></div>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>TRANSMIT</h2>
+      <div class="rows">
+        <div class="row"><b>2.4GHZ JAMMER</b><span>A dual-radio carrier tool. Select starts it. Boot stops it and leaves. While it runs, Find My and the ESP32's own Wi-Fi and Bluetooth are parked, then restored when you stop.</span></div>
+        <div class="row"><b>PROTOKILL</b><span>A second dual-radio carrier tool aimed at several 2.4 GHz protocols. Same start and stop controls.</span></div>
+      </div>
+      <p>Both of these put energy on the band. They are bench tools for a setup you own.</p>
+    </section>
+    <footer class="foot">SKULL BREAKER V2 // ESP32-S3 N16R8 // v3 IS COMING</footer>
+  </div>
+</body>
+</html>

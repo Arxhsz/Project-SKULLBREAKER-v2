@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Wi-Fi // Skull Breaker V2</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="index.html"><img src="logo.png" alt=""><span>SKULL BREAKER<small>FIELD MANUAL</small></span></a>
+      <div class="board">ESP32-S3 N16R8</div>
+    </header>
+    <nav class="nav">
+      <a href="index.html">Manual</a>
+      <a href="interface.html">Interface</a>
+      <a href="wifi.html" aria-current="page">Wi-Fi</a>
+      <a href="bluetooth.html">Bluetooth</a>
+      <a href="subghz.html">Sub-GHz</a>
+      <a href="ghz24.html">2.4 GHz</a>
+      <a href="tools.html">Tools</a>
+      <a href="system.html">System</a>
+      <a href="pinout.html">Pinout</a>
+      <a href="flash.html">Flash</a>
+    </nav>
+    <div class="pagehead">
+      <img src="icons/wifi.svg" alt="">
+      <div>
+        <div class="kicker">01 // WI-FI</div>
+        <h1>WI-FI</h1>
+        <p>The home tile opens two lists: Sniffers / Surveys, and Attacks. Surveys listen on the ESP32-S3 radio. The attack list transmits. Boot leaves. Select opens or starts. Hold Select on a survey to run it again.</p>
+      </div>
+    </div>
+    <section class="panel">
+      <h2>SURVEYS</h2>
+      <p>Fourteen receive tools. The list scrolls. The footer is BOOT: BACK and SELECT: START.</p>
+      <div class="rows">
+        <div class="row"><b>PROBE REQUEST SNIFF</b><span>Client probe requests, which is how nearby stations ask for networks they remember.</span></div>
+        <div class="row"><b>BEACON SNIFF</b><span>Access-point beacons, the frames that announce a network name.</span></div>
+        <div class="row"><b>CHANNEL ANALYZER</b><span>A graph of energy by Wi-Fi channel. Nothing is transmitted.</span></div>
+        <div class="row"><b>DEAUTH SNIFF</b><span>Deauthentication frames the radio happens to hear.</span></div>
+        <div class="row"><b>PACKET SNIFFER</b><span>Raw 802.11 frames, with a capture you can take off the board later.</span></div>
+        <div class="row"><b>EAPOL / PMKID SNIFF</b><span>Watches for handshake traffic on a network you are allowed to survey. It is a display of what the radio saw, not a key exporter.</span></div>
+        <div class="row"><b>SNIFF APS</b><span>The access points currently in view, with the usual name, address, channel, and signal.</span></div>
+        <div class="row"><b>SNIFF ALL</b><span>One combined view of access points, stations, and recent events.</span></div>
+        <div class="row"><b>RAW SNIFF</b><span>The raw receive events, before they are sorted into a friendlier list.</span></div>
+        <div class="row"><b>SNIFF STATIONS</b><span>Client stations the radio has seen.</span></div>
+        <div class="row"><b>SIGNAL MONITOR</b><span>Signal strength for the target you have highlighted.</span></div>
+        <div class="row"><b>HIDDEN SSID SNIFF</b><span>Names recovered from probe traffic when a beacon hides the SSID.</span></div>
+        <div class="row"><b>SECURITY SNIFF</b><span>A summary of the security the observed networks are advertising.</span></div>
+        <div class="row"><b>VENDOR SUMMARY</b><span>Devices grouped by the vendor in the IEEE OUI table baked into the firmware.</span></div>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>TRANSMIT PAGE</h2>
+      <p>Eleven tools. Highlight one and press Select to start it. Boot backs out. These send frames, so they belong on a network you own or were asked to test.</p>
+      <div class="rows">
+        <div class="row"><b>BEACON SPAM</b><span>Broadcasts a rotating set of access-point names.</span></div>
+        <div class="row"><b>EVIL PORTAL</b><span>Hosts a captive-portal network. The HTML can be the built-in page or one loaded from the SD card.</span></div>
+        <div class="row"><b>RICK ROLL BEACON</b><span>Broadcasts network names with that theme.</span></div>
+        <div class="row"><b>PROBE REQUEST FLOOD</b><span>Sends probe requests toward a lab target.</span></div>
+        <div class="row"><b>DEAUTH FLOOD</b><span>Sends deauthentication frames toward a lab target.</span></div>
+        <div class="row"><b>AP CLONE SPAM</b><span>Rebroadcasts cloned access-point beacons.</span></div>
+        <div class="row"><b>BAD MSG</b><span>Sends malformed management frames.</span></div>
+        <div class="row"><b>SLEEP ATTACK</b><span>Sends power-save association frames.</span></div>
+        <div class="row"><b>SAE COMMIT FLOOD</b><span>Sends WPA3 SAE commit frames.</span></div>
+        <div class="row"><b>CHANNEL SWITCH</b><span>Sends channel-switch announcements.</span></div>
+        <div class="row"><b>QUIET TIME</b><span>Sends 802.11 quiet action frames.</span></div>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>PORTAL SETTINGS</h2>
+      <p>Settings, Evil Portal: the SSID, password protection, the password, load custom HTML, and reset to the default page. Custom pages live on the card under the wifi html folder. The samples shipped with the project are generic login pages, not a copy of any real network.</p>
+    </section>
+    <footer class="foot">SKULL BREAKER V2 // ESP32-S3 N16R8 // v3 IS COMING</footer>
+  </div>
+</body>
+</html>

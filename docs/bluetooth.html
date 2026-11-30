@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Bluetooth // Skull Breaker V2</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="index.html"><img src="logo.png" alt=""><span>SKULL BREAKER<small>FIELD MANUAL</small></span></a>
+      <div class="board">ESP32-S3 N16R8</div>
+    </header>
+    <nav class="nav">
+      <a href="index.html">Manual</a>
+      <a href="interface.html">Interface</a>
+      <a href="wifi.html">Wi-Fi</a>
+      <a href="bluetooth.html" aria-current="page">Bluetooth</a>
+      <a href="subghz.html">Sub-GHz</a>
+      <a href="ghz24.html">2.4 GHz</a>
+      <a href="tools.html">Tools</a>
+      <a href="system.html">System</a>
+      <a href="pinout.html">Pinout</a>
+      <a href="flash.html">Flash</a>
+    </nav>
+    <div class="pagehead">
+      <img src="icons/bluetooth.svg" alt="">
+      <div>
+        <div class="kicker">02 // BLUETOOTH</div>
+        <h1>BLUETOOTH</h1>
+        <p>Same split as Wi-Fi. Sniffers / Detect only listens. Attacks advertises. The ESP32-S3 radio is shared with Wi-Fi and with Find My, so opening a Bluetooth tool takes the radio and hands it back when you leave.</p>
+      </div>
+    </div>
+    <section class="panel">
+      <h2>SURVEYS</h2>
+      <p>Hold Select to resniff. Boot goes back. Company names come from the Bluetooth company list built into the firmware.</p>
+      <div class="rows">
+        <div class="row"><b>BLUETOOTH ANALYZER</b><span>A summary of the advertisements around the board.</span></div>
+        <div class="row"><b>BLE RADAR</b><span>Nearby devices laid out by signal strength, closer meaning a stronger advertisement.</span></div>
+        <div class="row"><b>BLUETOOTH SNIFFER</b><span>The advertisement list itself.</span></div>
+        <div class="row"><b>ADVERTISEMENT MONITOR</b><span>The live stream as packets arrive.</span></div>
+        <div class="row"><b>AIRTAG MONITOR</b><span>Find My tags in range, with a live sense of distance from the signal.</span></div>
+        <div class="row"><b>MANUFACTURER SNIFF</b><span>Filters the list by company id.</span></div>
+        <div class="row"><b>VENDOR SUMMARY</b><span>Groups what you see by vendor.</span></div>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>TRANSMIT PAGE</h2>
+      <p>Seven advertising tools. Select sends or toggles the highlighted one. They pop system dialogs or impersonate a nearby accessory, so they stay on a bench you control.</p>
+      <div class="rows">
+        <div class="row"><b>SOUR APPLE</b><span>Rotates Apple proximity popup frames.</span></div>
+        <div class="row"><b>SWIFTPAIR SPAM</b><span>Broadcasts Microsoft Swift Pair popups.</span></div>
+        <div class="row"><b>SWIFTPAIR MSG</b><span>A Swift Pair popup with a custom message.</span></div>
+        <div class="row"><b>ANDROID SPAM</b><span>Broadcasts Samsung Quick Pair popups.</span></div>
+        <div class="row"><b>BLE BEACON SPAM</b><span>Rotates BLE beacon advertisements.</span></div>
+        <div class="row"><b>BT SPAM ALL</b><span>Rotates through the popup types the firmware knows.</span></div>
+        <div class="row"><b>BLE SPOOFER</b><span>Rebroadcasts one selected BLE identity.</span></div>
+      </div>
+    </section>
+    <footer class="foot">SKULL BREAKER V2 // ESP32-S3 N16R8 // v3 IS COMING</footer>
+  </div>
+</body>
+</html>

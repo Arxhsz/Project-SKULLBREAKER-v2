@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Tools // Skull Breaker V2</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="index.html"><img src="logo.png" alt=""><span>SKULL BREAKER<small>FIELD MANUAL</small></span></a>
+      <div class="board">ESP32-S3 N16R8</div>
+    </header>
+    <nav class="nav">
+      <a href="index.html">Manual</a>
+      <a href="interface.html">Interface</a>
+      <a href="wifi.html">Wi-Fi</a>
+      <a href="bluetooth.html">Bluetooth</a>
+      <a href="subghz.html">Sub-GHz</a>
+      <a href="ghz24.html">2.4 GHz</a>
+      <a href="tools.html" aria-current="page">Tools</a>
+      <a href="system.html">System</a>
+      <a href="pinout.html">Pinout</a>
+      <a href="flash.html">Flash</a>
+    </nav>
+    <div class="pagehead">
+      <img src="icons/tools.svg" alt="">
+      <div>
+        <div class="kicker">05 // TOOLS</div>
+        <h1>TOOLS</h1>
+        <p>The wrench tile. Four apps: GPS, Find My, infrared, and Rubber Ducky. GPS is a receiver. Find My advertises a key you supply. Infrared and Rubber Ducky can transmit.</p>
+      </div>
+    </div>
+    <section class="panel">
+      <h2>GPS</h2>
+      <p>The module TX lands on GPIO 16. GPIO 20 is the return path. Three screens, plus a settings menu reached from Settings, GPS.</p>
+      <div class="rows">
+        <div class="row"><b>LIVE POSITION</b><span>Latitude, longitude, and speed once the fix is real.</span></div>
+        <div class="row"><b>SATELLITE RADAR</b><span>A sky plot with PRN and signal-to-noise for the birds it can see.</span></div>
+        <div class="row"><b>WARDRIVING</b><span>Writes a CSV of Wi-Fi, Bluetooth, or both, stamped with the GPS fix. Capture mode, file mode, and the session are the three rows. Left and right change a row.</span></div>
+        <div class="row"><b>STATUS CLOCK</b><span>GPS SYNC follows a valid fix. HOLD LAST freezes the last time the board saved.</span></div>
+        <div class="row"><b>TIME ZONE</b><span>Offset from UTC in 30 minute steps, from -12 hours through +14.</span></div>
+        <div class="row"><b>DIAGNOSTICS</b><span>The raw GPS status. Boot returns to the GPS settings list.</span></div>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>FIND MY</h2>
+      <p>An owner-key broadcaster. Put an advertisement-key file on the card at <code>/tools/findmy/keys</code>. The firmware uses the public advertisement key. It does not want the private key, and the private key should never be on the card or in the repo.</p>
+      <div class="rows">
+        <div class="row"><b>ACCESSORY</b><span>The loaded profile name.</span></div>
+        <div class="row"><b>BROADCAST</b><span>Select starts and stops. The advertisement stays up in the background until Wi-Fi, Bluetooth, or a 2.4 GHz transmit tool needs the ESP32 radio. It comes back when that tool lets go.</span></div>
+        <div class="row"><b>INTERVAL</b><span>How often the advertisement repeats.</span></div>
+        <div class="row"><b>TX POWER</b><span>How hard the advertisement is sent.</span></div>
+        <div class="row"><b>RELOAD KEYS</b><span>Reads the key folder again.</span></div>
+      </div>
+      <p>Only broadcast for a tag or item you own. If no file is loaded, the firmware can fall back to the built-in public key named FINDMY ACCESSORY.</p>
+    </section>
+    <section class="panel">
+      <h2>INFRARED</h2>
+      <p>Transmit on GPIO 2, receive on GPIO 39, 38 kHz carrier. The transmitter idles off.</p>
+      <div class="rows">
+        <div class="row"><b>IR REMOTE</b><span>A remote you drive from the pad, aimed at a device you own.</span></div>
+        <div class="row"><b>IR ANALYZER</b><span>Shows the timing of a signal the receiver just heard. The raw view pages twelve rows at a time.</span></div>
+        <div class="row"><b>SAVED REMOTES</b><span>Remotes stored on the card.</span></div>
+        <div class="row"><b>SIGNAL GENERATOR</b><span>Builds a carrier pattern and sends it.</span></div>
+        <div class="row"><b>IR JAMMER</b><span>Holds the infrared LED on as a jammer. Select starts, Boot stops.</span></div>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>RUBBER DUCKY</h2>
+      <p>Two transports: BLE HID, a wireless keyboard, and USB HID, a wired keyboard. Each one lists payload files from the card. A file counts if the name ends in <code>.duck</code>, <code>.txt</code>, or <code>.ds</code>. Select runs the highlighted file. Boot leaves. This types on the machine you plugged into or paired, so that machine needs to be yours.</p>
+    </section>
+    <footer class="foot">SKULL BREAKER V2 // ESP32-S3 N16R8 // v3 IS COMING</footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Pinout // Skull Breaker V2</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="index.html"><img src="logo.png" alt=""><span>SKULL BREAKER<small>FIELD MANUAL</small></span></a>
+      <div class="board">ESP32-S3 N16R8</div>
+    </header>
+    <nav class="nav">
+      <a href="index.html">Manual</a>
+      <a href="interface.html">Interface</a>
+      <a href="wifi.html">Wi-Fi</a>
+      <a href="bluetooth.html">Bluetooth</a>
+      <a href="subghz.html">Sub-GHz</a>
+      <a href="ghz24.html">2.4 GHz</a>
+      <a href="tools.html">Tools</a>
+      <a href="system.html">System</a>
+      <a href="pinout.html" aria-current="page">Pinout</a>
+      <a href="flash.html">Flash</a>
+    </nav>
+    <div class="pagehead">
+      <div>
+        <div class="kicker">08 // PINOUT SHEET</div>
+        <h1>ESP32-S3 N16R8</h1>
+        <p>One job per pin. 16 MB flash, 8 MB PSRAM, flash mode DIO. Print this page if you want it on the bench.</p>
+      </div>
+    </div>
+    <div class="sheet">
+      <div class="chipbox">
+        <div>
+          <div class="kicker">MODULE</div>
+          <strong>ESP32-S3</strong>
+          <em>N16R8</em>
+          <p class="note">16 MB flash<br>8 MB octal PSRAM<br>DIO boot</p>
+        </div>
+      </div>
+      <div class="pins">
+        <section class="pin">
+          <h3>DISPLAY AND SD</h3>
+          <table>
+            <tr><th>GPIO</th><th>Signal</th></tr>
+            <tr><td class="gpio">9</td><td>TFT DC</td></tr>
+            <tr><td class="gpio">10</td><td>TFT CS</td></tr>
+            <tr><td class="gpio">11</td><td>MOSI, shared</td></tr>
+            <tr><td class="gpio">12</td><td>SCK, shared</td></tr>
+            <tr><td class="gpio">13</td><td>MISO, shared</td></tr>
+            <tr><td class="gpio">14</td><td>TFT RST</td></tr>
+            <tr><td class="gpio">8</td><td>SD CS</td></tr>
+            <tr><td class="gpio">18</td><td>Backlight, active low</td></tr>
+          </table>
+        </section>
+        <section class="pin">
+          <h3>PAD</h3>
+          <table>
+            <tr><th>GPIO</th><th>Signal</th></tr>
+            <tr><td class="gpio">4</td><td>Up, active low</td></tr>
+            <tr><td class="gpio">5</td><td>Down, active low</td></tr>
+            <tr><td class="gpio">6</td><td>Left, active low</td></tr>
+            <tr><td class="gpio">7</td><td>Right, active low</td></tr>
+            <tr><td class="gpio">15</td><td>Select, active low</td></tr>
+            <tr><td class="gpio">0</td><td>Boot</td></tr>
+          </table>
+        </section>
+        <section class="pin">
+          <h3>RADIO A AND CC1101</h3>
+          <table>
+            <tr><th>GPIO</th><th>Signal</th></tr>
+            <tr><td class="gpio">11 12 13</td><td>Shared SPI with the display</td></tr>
+            <tr><td class="gpio">40</td><td>nRF24 A CE, also CC1101 A GDO0</td></tr>
+            <tr><td class="gpio">41</td><td>nRF24 A CSN</td></tr>
+            <tr><td class="gpio">1</td><td>CC1101 A CS</td></tr>
+            <tr><td class="gpio">17</td><td>CC1101 B CS. Not GPS.</td></tr>
+            <tr><td class="gpio">42</td><td>nRF24 B CE, also CC1101 B GDO0</td></tr>
+          </table>
+        </section>
+        <section class="pin">
+          <h3>RADIO B</h3>
+          <table>
+            <tr><th>GPIO</th><th>Signal</th></tr>
+            <tr><td class="gpio">45</td><td>SCK</td></tr>
+            <tr><td class="gpio">3</td><td>MISO</td></tr>
+            <tr><td class="gpio">46</td><td>MOSI</td></tr>
+            <tr><td class="gpio">42</td><td>CE</td></tr>
+            <tr><td class="gpio">47</td><td>CSN</td></tr>
+          </table>
+        </section>
+        <section class="pin">
+          <h3>POWER, GPS, IR</h3>
+          <table>
+            <tr><th>GPIO</th><th>Signal</th></tr>
+            <tr><td class="gpio">19</td><td>Battery ADC, 100k / 100k</td></tr>
+            <tr><td class="gpio">38</td><td>Charger detect, active high</td></tr>
+            <tr><td class="gpio">48</td><td>Status LED</td></tr>
+            <tr><td class="gpio">16</td><td>GPS RX, module TX</td></tr>
+            <tr><td class="gpio">20</td><td>GPS TX, module RX</td></tr>
+            <tr><td class="gpio">21</td><td>Buzzer</td></tr>
+            <tr><td class="gpio">2</td><td>IR TX, active low</td></tr>
+            <tr><td class="gpio">39</td><td>IR RX, active low</td></tr>
+          </table>
+        </section>
+        <section class="pin">
+          <h3>NOTES</h3>
+          <p class="note">Radio A, both CC1101 modules, the TFT, and the SD card share one SPI bus. Only one chip select is active at a time. Radio B stays on the second SPI controller.</p>
+          <p class="note">GDO0 shares the nRF CE pin and is switched only after the other device is parked. GPIO 17 is only CC1101 B chip select.</p>
+          <p class="note">The installed pad is mirrored. Firmware swaps left and right, so you do not.</p>
+        </section>
+      </div>
+    </div>
+    <footer class="foot">SKULL BREAKER V2 // ESP32-S3 N16R8 // v3 IS COMING</footer>
+  </div>
+</body>
+</html>

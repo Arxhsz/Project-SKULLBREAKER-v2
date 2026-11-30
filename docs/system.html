@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>System // Skull Breaker V2</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="index.html"><img src="logo.png" alt=""><span>SKULL BREAKER<small>FIELD MANUAL</small></span></a>
+      <div class="board">ESP32-S3 N16R8</div>
+    </header>
+    <nav class="nav">
+      <a href="index.html">Manual</a>
+      <a href="interface.html">Interface</a>
+      <a href="wifi.html">Wi-Fi</a>
+      <a href="bluetooth.html">Bluetooth</a>
+      <a href="subghz.html">Sub-GHz</a>
+      <a href="ghz24.html">2.4 GHz</a>
+      <a href="tools.html">Tools</a>
+      <a href="system.html" aria-current="page">System</a>
+      <a href="pinout.html">Pinout</a>
+      <a href="flash.html">Flash</a>
+    </nav>
+    <div class="pagehead">
+      <img src="icons/files.svg" alt="">
+      <div>
+        <div class="kicker">06 // FILES</div>
+        <h1>FILES</h1>
+        <p>The SD browser. The card shares the display SPI bus and is polled about once a second. Pulling it out unmounts cleanly. There is no card-detect switch on this socket.</p>
+      </div>
+    </div>
+    <section class="panel">
+      <h2>BROWSER</h2>
+      <div class="rows">
+        <div class="row"><b>OPEN</b><span>Select on a folder goes in. Select on a text file opens the viewer.</span></div>
+        <div class="row"><b>MARK</b><span>You can mark files and delete the marked set together. Only the first 64 files in the list can be marked. Past that, the screen says so.</span></div>
+        <div class="row"><b>RENAME</b><span>An on-screen keyboard. The name stays on the card.</span></div>
+        <div class="row"><b>BACK</b><span>Boot leaves the folder, then leaves the browser.</span></div>
+      </div>
+    </section>
+    <section class="panel" id="settings">
+      <h2>SETTINGS</h2>
+      <p>The gear strip under the home tiles. Eleven rows.</p>
+      <div class="rows">
+        <div class="row"><b>DISPLAY</b><span>Brightness, saver, timeout, saver style, custom saver, preview, theme, and status time. Theme is dark or light. Status time shows or hides the clock. Rows below the saver still work when the saver itself is off.</span></div>
+        <div class="row"><b>SOUND</b><span>On or off, volume, and separate chimes for startup, select, and error. Each chime has a list of styles plus custom. Custom tones load from <code>/system/sounds/custom.txt</code> as TONE and REST lines.</span></div>
+        <div class="row"><b>LED</b><span>The status LED is fixed on GPIO 48. Idle, sniff, startup, and error each have a pattern, and a custom pattern can come from <code>/system/led/custom.led</code>.</span></div>
+        <div class="row"><b>BATTERY</b><span>The 3000 mAh estimate. Voltage is read on GPIO 19 through a 100k/100k divider. Sampling pauses while Wi-Fi is up and the last good reading stays on screen.</span></div>
+        <div class="row"><b>STORAGE</b><span>Import and export of settings, and a format. Format is a confirm screen. It erases the card and rebuilds the tool folders. Cancel is the safe row.</span></div>
+        <div class="row"><b>EVIL PORTAL</b><span>SSID, optional password, custom HTML, or reset to the default page.</span></div>
+        <div class="row"><b>ESP32 RADIO</b><span>Options for the built-in Wi-Fi and Bluetooth radio.</span></div>
+        <div class="row"><b>SUB-GHZ</b><span>Options for the two CC1101 modules.</span></div>
+        <div class="row"><b>2.4GHZ</b><span>Options for the two nRF24 modules.</span></div>
+        <div class="row"><b>GPS</b><span>Status clock, time zone, and diagnostics. The clock is a real row, and the list scrolls if it needs to.</span></div>
+        <div class="row"><b>ABOUT</b><span>Skull Breaker V2, firmware v1.0.0, the N16R8 line, and the skull. Reboot, or reset all settings.</span></div>
+      </div>
+    </section>
+    <footer class="foot">SKULL BREAKER V2 // ESP32-S3 N16R8 // v3 IS COMING</footer>
+  </div>
+</body>
+</html>

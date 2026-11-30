@@ -33,6 +33,7 @@ venv/
 *.map
 !sdcard/system/ieee_oui.bin
 !sdcard/system/bluetooth_companies.bin
+!docs/firmware/*.bin
 
 # Keys, logins, and saved reports
 auth.json
