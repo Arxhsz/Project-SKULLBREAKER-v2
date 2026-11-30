@@ -410,10 +410,10 @@ constexpr const char* kGpsHomeSubLabels[kGpsHomeItemCount] = {
     "SKY PLOT // SNR // PRN",
     "WIGLE WIFI // BLE // BOTH",
 };
-constexpr uint8_t kGpsSettingCount = 3;
+constexpr uint8_t kGpsSettingCount = 4;
 constexpr uint8_t kGpsSettingVisible = 8;
 constexpr const char* kGpsSettingLabels[kGpsSettingCount] = {
-    "STATUS CLOCK", "TIME ZONE", "DIAGNOSTICS"};
+    "STATUS CLOCK", "TIME ZONE", "TIME FORMAT", "DIAGNOSTICS"};
 constexpr uint8_t kGpsWardriveItemCount = 3;
 constexpr const char* kGpsWardriveLabels[kGpsWardriveItemCount] = {
     "CAPTURE MODE",
@@ -1871,6 +1871,7 @@ void MainMenu::loadUiPreferences() {
   lightTheme_ = preferences.getBool("lightTheme", false);
   showStatusClock_ = preferences.getBool("showClock", true);
   gpsClockSync_ = preferences.getBool("gpsClock", true);
+  militaryTime_ = preferences.getBool("milTime", true);
   timeZoneMinutes_ = static_cast<int16_t>(preferences.getInt("tzMin", 0));
   preferences.end();
   if (screenSaverTimeoutIndex_ >= kScreenSaverTimeoutCount) screenSaverTimeoutIndex_ = 2;
@@ -1919,6 +1920,7 @@ void MainMenu::saveUiPreferences() {
   preferences.putBool("lightTheme", lightTheme_);
   preferences.putBool("showClock", showStatusClock_);
   preferences.putBool("gpsClock", gpsClockSync_);
+  preferences.putBool("milTime", militaryTime_);
   preferences.putInt("tzMin", timeZoneMinutes_);
   preferences.end();
 }
@@ -2003,6 +2005,27 @@ bool MainMenu::localStatusClock(uint8_t& hour, uint8_t& minute) const {
   hour = static_cast<uint8_t>(total / 60);
   minute = static_cast<uint8_t>(total % 60);
   return true;
+}
+
+void MainMenu::formatStatusClock(uint8_t hour24, uint8_t minute,
+                                 char* out, size_t outSize) const {
+  if (out == nullptr || outSize == 0U) return;
+  if (!militaryTime_) {
+    // 12-hour clock: hours run 1 through 12. Midnight is 12:00 AM
+    // and noon is 12:00 PM.
+    const bool postMeridiem = hour24 >= 12U;
+    uint8_t hour12 = static_cast<uint8_t>(hour24 % 12U);
+    if (hour12 == 0U) hour12 = 12U;
+    std::snprintf(out, outSize, "%u:%02u %s",
+                  static_cast<unsigned>(hour12),
+                  static_cast<unsigned>(minute),
+                  postMeridiem ? "PM" : "AM");
+    return;
+  }
+  // 24-hour military clock: 00 is midnight, 12 is noon, 13 is 1 PM.
+  std::snprintf(out, outSize, "%02u:%02u",
+                static_cast<unsigned>(hour24),
+                static_cast<unsigned>(minute));
 }
 
 
@@ -3104,10 +3127,8 @@ void MainMenu::drawStatusBar() {
   uint8_t clockHour = 0;
   uint8_t clockMinute = 0;
   if (showStatusClock_ && localStatusClock(clockHour, clockMinute)) {
-    char clockText[6];
-    std::snprintf(clockText, sizeof(clockText), "%02u:%02u",
-                  static_cast<unsigned>(clockHour),
-                  static_cast<unsigned>(clockMinute));
+    char clockText[12];
+    formatStatusClock(clockHour, clockMinute, clockText, sizeof(clockText));
     const int16_t clockWidth = measureTechText(clockText, 1, 1);
     drawTechText(static_cast<int16_t>(120 - clockWidth / 2), 8, clockText,
                  kLabel, 1, 1);
@@ -9184,7 +9205,7 @@ void MainMenu::formatTimeZone(char* out, size_t outSize) const {
 }
 
 void MainMenu::changeGpsSetting(int8_t direction, bool activate) {
-  if (gpsSettingsSelected_ == 2U) {
+  if (gpsSettingsSelected_ == 3U) {
     if (activate) {
       playSoundEvent(SoundEvent::Selection, selectionChime_);
       transitionTo(Screen::GpsDiagnostics, true);
@@ -9194,6 +9215,9 @@ void MainMenu::changeGpsSetting(int8_t direction, bool activate) {
   if (direction == 0) direction = 1;
   if (gpsSettingsSelected_ == 0U) {
     gpsClockSync_ = !gpsClockSync_;
+  } else if (gpsSettingsSelected_ == 2U) {
+    militaryTime_ = !militaryTime_;
+    drawnClockMinute_ = 0xFF;
   } else {
     int next = static_cast<int>(timeZoneMinutes_) + direction * 30;
     if (next > 14 * 60) next = -12 * 60;
@@ -9234,6 +9258,9 @@ void MainMenu::drawGpsSettingsScreen() {
                     gpsClockSync_ ? "GPS SYNC" : "HOLD LAST");
     } else if (index == 1U) {
       formatTimeZone(value, sizeof(value));
+    } else if (index == 2U) {
+      std::snprintf(value, sizeof(value), "%s",
+                    militaryTime_ ? "MILITARY" : "REGULAR");
     }
     const int16_t valueWidth = measureTechText(value, 1, 1);
     drawTechText(static_cast<int16_t>(214 - valueWidth), y + 10, value,

@@ -468,6 +468,7 @@ class MainMenu {
   void bakeStatusClock(uint32_t now);
   bool statusClockNow(uint8_t& hour, uint8_t& minute) const;
   bool localStatusClock(uint8_t& hour, uint8_t& minute) const;
+  void formatStatusClock(uint8_t hour24, uint8_t minute, char* out, size_t outSize) const;
   void changeGpsSetting(int8_t direction, bool activate);
   void formatTimeZone(char* out, size_t outSize) const;
   void applyBrightness(uint8_t percent);
@@ -1083,6 +1084,7 @@ class MainMenu {
   bool lightTheme_ = false;
   bool showStatusClock_ = true;
   bool gpsClockSync_ = true;
+  bool militaryTime_ = true;
   int16_t timeZoneMinutes_ = 0;
   uint8_t gpsSettingsSelected_ = 0;
   uint8_t gpsSettingsScroll_ = 0;
