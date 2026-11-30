@@ -160,6 +160,17 @@ The authoritative build settings are in [platformio.ini](platformio.ini). Do not
 
 The focus for V2 development is stability, maintainability, interface consistency and reliable hardware operation. Planned improvements are not part of the current public firmware until released.
 
+## Acknowledgments
+
+Special thanks to the developers of these projects for inspiring SKULLBREAKER V2 and their contributions to the embedded radio research community:
+
+- **[ESP32 Marauder](https://github.com/justcallmekoko/ESP32Marauder)** — [@justcallmekoko](https://github.com/justcallmekoko).
+- **[ESP32-DIV](https://github.com/cifertech/ESP32-DIV)** — [@cifertech](https://github.com/cifertech).
+
+These credits acknowledge inspiration, not endorsement or a claim of code provenance. Any reused source remains subject to its applicable license and attribution requirements.
+
+See the [detailed firmware release history](https://arxhsz.github.io/Project-SKULLBREAKER-v2/releases.html).
+
 ## Issues and contributions
 
 Have a bug report or a suggestion? Open an [issue](https://github.com/Arxhsz/Project-SKULLBREAKER-v2/issues).
