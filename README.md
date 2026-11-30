@@ -37,7 +37,7 @@ V2 is the successor to the [original ESP32 breadboard proof of concept](https://
 **Current firmware:** [Latest stable GitHub release](https://github.com/Arxhsz/Project-SKULLBREAKER-v2/releases/latest)  
 **Development:** Ongoing
 
-The [web flasher](https://arxhsz.github.io/Project-SKULLBREAKER-v2/flash.html) installs the firmware version bundled in its manifest from Chrome or Edge. `COM5` in the command below is only an example port. This board must be flashed in DIO mode.
+The [web flasher](https://arxhsz.github.io/Project-SKULLBREAKER-v2/flash.html) installs the firmware version bundled in its manifest from Chrome or Edge. `COM5` in the command below is only an example port. This board must be flashed in DIO mode. The filenames and command below use v1.0.3 as an example; for newer versions, use the matching application filename and accompanying binaries from the [latest release](https://github.com/Arxhsz/Project-SKULLBREAKER-v2/releases/latest).
 
 | File | Flash address | What it is |
 | --- | --- | --- |
