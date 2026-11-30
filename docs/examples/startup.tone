@@ -1,0 +1,6 @@
+# Original short startup chime
+TONE 523 60
+TONE 659 60
+TONE 784 80
+REST 40
+TONE 1047 120

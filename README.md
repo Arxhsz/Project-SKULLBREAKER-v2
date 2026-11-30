@@ -120,6 +120,10 @@ The home screen contains Wi-Fi, Bluetooth, Sub-GHz, 2.4 GHz, Tools, Files and Se
 
 The public release and development source may differ while improvements are being tested. Refer to the release notes for version-specific information.
 
+## Customize your device
+
+[Custom imports guide](https://arxhsz.github.io/Project-SKULLBREAKER-v2/custom-imports.html) — supported tone files, ASCII screensaver frames, RGB LED animations and settings JSON, with downloadable examples.
+
 ## Source structure
 
 ```text
