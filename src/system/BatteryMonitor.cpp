@@ -345,7 +345,7 @@ void startChargeSession(uint32_t now) {
   gFullConfirmLastAccountedAt = 0;
   gChargeStepAnchorAt = now;
 
-  if (gDischargeSocValid) {
+  if (gDischargeSocValid && gDischargeSocPercent <= 100U) {
     gChargeSocValid = true;
     gChargeSocPercent = gDischargeSocPercent;
     const uint16_t referenceMv = gSnapshot.valid
@@ -353,7 +353,8 @@ void startChargeSession(uint32_t now) {
         : (gPersistedSocValid ? gPersistedRestingMv : 3700U);
     persistSoc(now, gChargeSocPercent, referenceMv, true,
                kPersistPercentDelta);
-  } else if (gSnapshot.percentValid && !gSnapshot.percentHeld) {
+  } else if (gSnapshot.percentValid && !gSnapshot.percentHeld &&
+             gSnapshot.percent <= 100U) {
     gChargeSocValid = true;
     gChargeSocPercent = gSnapshot.percent;
     persistSoc(now, gSnapshot.percent, gSnapshot.batteryMv, true,
@@ -384,7 +385,7 @@ void stopChargeSession(uint32_t now) {
 
   // The charge-session estimate becomes the discharge ceiling. After the
   // terminal voltage relaxes, voltage can only move this estimate downward.
-  if (gChargeSocValid) {
+  if (gChargeSocValid && gChargeSocPercent <= 100U) {
     gDischargeSocValid = true;
     gDischargeSocPercent = gChargeSocPercent;
     gLastDischargeSocStepAt = now;
@@ -477,6 +478,13 @@ void initializeDischargeSoc(uint32_t now, uint8_t voltagePercent) {
           static_cast<unsigned>(gPersistedSocPercent) +
               kBootUpwardAllowancePercent));
     }
+  }
+
+  if (initial > 100U) {
+    gDischargeSocValid = false;
+    gDischargeSocPercent = 0U;
+    gDischargeCandidateVotes = 0U;
+    return;
   }
 
   gDischargeSocValid = true;
