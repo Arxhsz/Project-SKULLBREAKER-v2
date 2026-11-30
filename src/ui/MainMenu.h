@@ -878,6 +878,8 @@ class MainMenu {
                           const char* text, uint16_t color,
                           uint8_t scale = 1, uint8_t spacing = 1,
                           bool alignRight = false);
+  void copyFittedTechText(char* dest, size_t destSize, const char* text,
+                          int16_t maxWidth, uint8_t scale, uint8_t spacing) const;
   void drawCenteredTechText(int16_t centerX, int16_t y, const char* text,
                             uint16_t color, uint8_t scale = 1, uint8_t spacing = 1);
   int16_t measureTechText(const char* text, uint8_t scale = 1, uint8_t spacing = 1) const;

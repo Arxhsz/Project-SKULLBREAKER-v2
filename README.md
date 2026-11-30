@@ -27,32 +27,32 @@
   <a href="https://github.com/Arxhsz/Project-Skull-Breaker-v1">Version 1</a>
 </p>
 
-Skull Breaker V2 is the board that followed the [version 1 proof of concept](https://github.com/Arxhsz/Project-Skull-Breaker-v1). Version 1 was a normal ESP32 on a breadboard. This one is an ESP32-S3 N16R8: 16 MB of flash, 8 MB of PSRAM, a second 2.4 GHz radio, a second sub-GHz radio, GPS, and infrared. The on-screen name is Skull Breaker V2. The first public firmware build is v1.0.0.
+Skull Breaker V2 is the board that followed the [version 1 proof of concept](https://github.com/Arxhsz/Project-Skull-Breaker-v1). Version 1 was a normal ESP32 on a breadboard. This one is an ESP32-S3 N16R8: 16 MB of flash, 8 MB of PSRAM, a second 2.4 GHz radio, a second sub-GHz radio, GPS, and infrared. The on-screen name is Skull Breaker V2. The current public firmware is v1.0.1. v1.0.0 remains available as the first release.
 
-The [field manual](https://arxhsz.github.io/Project-SKULLBREAKER-v2/) walks through every module, the [pinout sheet](https://arxhsz.github.io/Project-SKULLBREAKER-v2/pinout.html) is the wiring card, and the [web flasher](https://arxhsz.github.io/Project-SKULLBREAKER-v2/flash.html) installs v1.0.0 from Chrome or Edge.
+The [field manual](https://arxhsz.github.io/Project-SKULLBREAKER-v2/) walks through every module, the [pinout sheet](https://arxhsz.github.io/Project-SKULLBREAKER-v2/pinout.html) is the wiring card, and the [web flasher](https://arxhsz.github.io/Project-SKULLBREAKER-v2/flash.html) installs v1.0.1 from Chrome or Edge.
 
 The interface is black and white, portrait, and built around a five-way pad. Hold a direction and the cursor speeds up. Boot steps backward. Hold Boot to jump home.
 
 ## Flash the release
 
-The [v1.0.0 release](https://github.com/Arxhsz/Project-SKULLBREAKER-v2/releases/tag/v1.0.0) has the three files the chip actually needs:
+The [v1.0.1 release](https://github.com/Arxhsz/Project-SKULLBREAKER-v2/releases/tag/v1.0.1) has the three files the chip actually needs:
 
 | File | Flash address | What it is |
 | --- | --- | --- |
 | `bootloader.bin` | `0x0` | ESP32-S3 bootloader |
 | `partitions.bin` | `0x8000` | 16 MB partition table |
-| `skullbreaker-v1.0.0.bin` | `0x10000` | The firmware |
+| `skullbreaker-v1.0.1.bin` | `0x10000` | The firmware |
 
 Use a data USB cable and the port your board shows up as. `COM5` below is only an example.
 
 ```text
-esptool.py --chip esp32s3 --port COM5 --baud 460800 write_flash --flash_mode dio --flash_freq 80m --flash_size 16MB 0x0 bootloader.bin 0x8000 partitions.bin 0x10000 skullbreaker-v1.0.0.bin
+esptool.py --chip esp32s3 --port COM5 --baud 460800 write_flash --flash_mode dio --flash_freq 80m --flash_size 16MB 0x0 bootloader.bin 0x8000 partitions.bin 0x10000 skullbreaker-v1.0.1.bin
 ```
 
 This board boots its flash in DIO. QIO loads the first piece of the bootloader and then the watchdog resets the chip. If `esptool.py` is not on your PATH, PlatformIO's copy works the same way:
 
 ```text
-pio pkg exec -p tool-esptoolpy -- esptool.py --chip esp32s3 --port COM5 write_flash --flash_mode dio --flash_freq 80m --flash_size 16MB 0x0 bootloader.bin 0x8000 partitions.bin 0x10000 skullbreaker-v1.0.0.bin
+pio pkg exec -p tool-esptoolpy -- esptool.py --chip esp32s3 --port COM5 write_flash --flash_mode dio --flash_freq 80m --flash_size 16MB 0x0 bootloader.bin 0x8000 partitions.bin 0x10000 skullbreaker-v1.0.1.bin
 ```
 
 ## Hardware

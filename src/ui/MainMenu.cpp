@@ -6345,21 +6345,39 @@ void MainMenu::drawFooterHints(const char* leftText, const char* rightText) {
   display_.fillRect(0, 292, 240, 28, kBlack);
   display_.drawFastHLine(10, 298, 220, kStatusLine);
 
+  constexpr int16_t kLeftX = 12;
+  constexpr int16_t kRightEdge = 228;
+  constexpr int16_t kGap = 8;
+  constexpr int16_t kUsable = kRightEdge - kLeftX;
+
   char left[40] = {0};
   char right[28] = {0};
-  if (leftText != nullptr) std::snprintf(left, sizeof(left), "%s", leftText);
-  if (rightText != nullptr) std::snprintf(right, sizeof(right), "%s", rightText);
-  while (right[0] != '\0' && std::strlen(left) > 4U &&
-         measureTechText(left, 1, 1) + measureTechText(right, 1, 1) > 200) {
-    left[std::strlen(left) - 1U] = '\0';
+  const bool hasRight = rightText != nullptr && rightText[0] != '\0';
+  const int16_t leftNatural = measureTechText(leftText, 1, 1);
+  const int16_t rightNatural = hasRight ? measureTechText(rightText, 1, 1) : 0;
+  int16_t leftBudget = leftNatural;
+  int16_t rightBudget = rightNatural;
+  if (!hasRight) {
+    leftBudget = kUsable;
+  } else if (leftNatural + rightNatural + kGap > kUsable) {
+    const int16_t usable = kUsable - kGap;
+    if (leftNatural <= usable / 2) {
+      leftBudget = leftNatural;
+      rightBudget = usable - leftBudget;
+    } else if (rightNatural <= usable / 2) {
+      rightBudget = rightNatural;
+      leftBudget = usable - rightBudget;
+    } else {
+      rightBudget = usable / 2;
+      leftBudget = usable - rightBudget;
+    }
   }
-  drawTechText(12, 305, left, kSoft, 1, 1);
+  copyFittedTechText(left, sizeof(left), leftText, leftBudget, 1, 1);
+  if (hasRight) copyFittedTechText(right, sizeof(right), rightText, rightBudget, 1, 1);
+  if (left[0] != '\0') drawTechText(kLeftX, 305, left, kSoft, 1, 1);
   if (right[0] == '\0') return;
   const int16_t rightWidth = measureTechText(right, 1, 1);
-  const int16_t rightX = static_cast<int16_t>(228 - rightWidth);
-  if (rightX > static_cast<int16_t>(18 + measureTechText(left, 1, 1))) {
-    drawTechText(rightX, 305, right, kSoft, 1, 1);
-  }
+  drawTechText(static_cast<int16_t>(kRightEdge - rightWidth), 305, right, kSoft, 1, 1);
 }
 
 void MainMenu::drawSettingsScreen() {
@@ -10199,19 +10217,6 @@ void MainMenu::drawFileManagerRow(uint8_t visibleRow, uint8_t itemIndex, bool se
   if (entry.isDirectory) drawFileFolderIcon(iconX, y + 5, selected);
   else drawFileDocumentIcon(iconX, y + 5, entry.name, selected);
 
-  char shownName[21] = {0};
-  const size_t nameLength = std::strlen(entry.name);
-  const size_t maxName = assetPickerMode_ == AssetPickerMode::None ? 17U : 20U;
-  if (nameLength <= maxName) {
-    std::snprintf(shownName, sizeof(shownName), "%.*s",
-                  static_cast<int>(maxName), entry.name);
-  } else {
-    std::snprintf(shownName, sizeof(shownName), "%.*s...",
-                  static_cast<int>(maxName - 3U), entry.name);
-  }
-  drawTechText(nameX, y + 9, shownName,
-               marked ? kSignalRed : (selected ? kWhite : kLabel), 1, 1);
-
   char sizeText[24] = {0};
   if (entry.isDirectory) {
     std::snprintf(sizeText, sizeof(sizeText), "%s", "DIR");
@@ -10225,7 +10230,14 @@ void MainMenu::drawFileManagerRow(uint8_t visibleRow, uint8_t itemIndex, bool se
     std::snprintf(sizeText, sizeof(sizeText), "%lluB",
                   static_cast<unsigned long long>(entry.sizeBytes));
   }
-  drawTechText(225 - measureTechText(sizeText, 1, 1), y + 9, sizeText,
+  const int16_t sizeWidth = measureTechText(sizeText, 1, 1);
+  const int16_t sizeX = static_cast<int16_t>(225 - sizeWidth);
+  const int16_t nameWidth = static_cast<int16_t>(sizeX - 6 - nameX);
+  char shownName[48] = {0};
+  copyFittedTechText(shownName, sizeof(shownName), entry.name, nameWidth, 1, 1);
+  drawTechText(nameX, y + 9, shownName,
+               marked ? kSignalRed : (selected ? kWhite : kLabel), 1, 1);
+  drawTechText(sizeX, y + 9, sizeText,
                entry.isDirectory ? kDim : kSoft, 1, 1);
 }
 
@@ -11200,7 +11212,7 @@ void MainMenu::drawAboutScreen() {
   drawAboutAsciiSkull(64,48);
   drawCenteredTechText(120,164,"SKULLBREAKER V2",kWhite,1,1);
   display_.drawFastHLine(44,179,152,kStatusLine);
-  drawTechText(16,190,"FIRMWARE: v1.0.0",kLabel,1,1);
+  drawTechText(16,190,"FIRMWARE: v1.0.1",kLabel,1,1);
   drawTechText(16,206,"BUILD: 2026-11-30",kSoft,1,1);
   drawTechText(16,222,"BOARD: ESP32-S3 N16R8",kSoft,1,1);
   drawTechText(16,238,"BY: ARXHSZ",kSoft,1,1);
@@ -12636,9 +12648,57 @@ int16_t MainMenu::measureTechText(
     const char* text,
     uint8_t scale,
     uint8_t spacing) const {
-  if (text == nullptr || text[0] == '\0') return 0;
+  if (text == nullptr || text[0] == '\0' || scale == 0U) return 0;
   const uint8_t readableSpacing = spacing == 0 ? 1 : spacing;
-  return static_cast<int16_t>(std::strlen(text) * (5 * scale + readableSpacing) - readableSpacing);
+  const int32_t advance = static_cast<int32_t>(5U * scale) + readableSpacing;
+  const int32_t chars = static_cast<int32_t>(std::strlen(text));
+  const int32_t width = chars * advance - readableSpacing;
+  if (width <= 0) return 0;
+  if (width > 32767) return 32767;
+  return static_cast<int16_t>(width);
+}
+
+void MainMenu::copyFittedTechText(
+    char* dest,
+    size_t destSize,
+    const char* text,
+    int16_t maxWidth,
+    uint8_t scale,
+    uint8_t spacing) const {
+  if (dest == nullptr || destSize == 0U) return;
+  dest[0] = '\0';
+  if (text == nullptr || maxWidth <= 0 || scale == 0U) return;
+
+  char full[96];
+  size_t length = 0;
+  while (text[length] != '\0' && length + 1U < sizeof(full)) {
+    full[length] = text[length];
+    ++length;
+  }
+  full[length] = '\0';
+  if (measureTechText(full, scale, spacing) <= maxWidth) {
+    std::snprintf(dest, destSize, "%s", full);
+    return;
+  }
+
+  for (size_t keep = length; keep > 0U; --keep) {
+    char trial[100];
+    std::snprintf(trial, sizeof(trial), "%.*s...", static_cast<int>(keep), full);
+    if (std::strlen(trial) >= destSize) continue;
+    if (measureTechText(trial, scale, spacing) <= maxWidth) {
+      std::snprintf(dest, destSize, "%s", trial);
+      return;
+    }
+  }
+
+  const char* marks[] = {"...", "..", ".", ""};
+  for (const char* mark : marks) {
+    if (measureTechText(mark, scale, spacing) <= maxWidth &&
+        std::strlen(mark) < destSize) {
+      std::snprintf(dest, destSize, "%s", mark);
+      return;
+    }
+  }
 }
 
 void MainMenu::drawFittedTechText(
@@ -12651,20 +12711,9 @@ void MainMenu::drawFittedTechText(
     uint8_t spacing,
     bool alignRight) {
   if (text == nullptr || maxWidth <= 0) return;
-
   char fitted[96];
-  std::snprintf(fitted, sizeof(fitted), "%s", text);
-  const size_t originalLength = std::strlen(fitted);
-  size_t length = originalLength;
-  while (length > 3U && measureTechText(fitted, scale, spacing) > maxWidth) {
-    fitted[--length] = '\0';
-  }
-  if (length < originalLength && length >= 3U) {
-    fitted[length - 3U] = '.';
-    fitted[length - 2U] = '.';
-    fitted[length - 1U] = '.';
-  }
-
+  copyFittedTechText(fitted, sizeof(fitted), text, maxWidth, scale, spacing);
+  if (fitted[0] == '\0') return;
   const int16_t width = measureTechText(fitted, scale, spacing);
   const int16_t drawX = alignRight
       ? static_cast<int16_t>(x + maxWidth - width) : x;

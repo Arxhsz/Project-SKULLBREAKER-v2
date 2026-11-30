@@ -3797,32 +3797,63 @@ bool readJsonUInt8(const char* json, const char* key, uint8_t& value) {
 
 bool importSettingsJson(UiSettingsSnapshot& settings) {
   if (!sdMounted) return false;
+  SharedSpiLock lock(pdMS_TO_TICKS(5000));
+  if (!lock.locked()) return false;
+  digitalWrite(TFT_CS, HIGH);
   File file = SD.open("/settings.json", FILE_READ);
   if (!file || file.isDirectory()) { if (file) file.close(); return false; }
   constexpr size_t kMax = 2048;
   char json[kMax + 1]; size_t count = 0;
   while (file.available() && count < kMax) json[count++] = static_cast<char>(file.read());
+  const bool truncated = file.available();
   json[count] = '\0'; file.close();
+  if (truncated || count == 0 || std::strchr(json, '{') == nullptr) {
+    Serial.println("[SETTINGS] Import rejected: empty or truncated");
+    return false;
+  }
+  UiSettingsSnapshot parsed = settings;
   bool parsedAny = false;
-  parsedAny |= readJsonBool(json, "screenSaverEnabled", settings.screenSaverEnabled);
-  parsedAny |= readJsonUInt8(json, "screenSaverTimeoutIndex", settings.screenSaverTimeoutIndex);
-  parsedAny |= readJsonUInt8(json, "screenSaverStyleIndex", settings.screenSaverStyleIndex);
-  parsedAny |= readJsonUInt8(json, "brightnessPercent", settings.brightnessPercent);
-  parsedAny |= readJsonBool(json, "soundEnabled", settings.soundEnabled);
-  parsedAny |= readJsonUInt8(json, "soundVolumePercent", settings.soundVolumePercent);
-  parsedAny |= readJsonUInt8(json, "startupChime", settings.startupChime);
-  parsedAny |= readJsonUInt8(json, "selectionChime", settings.selectionChime);
-  parsedAny |= readJsonUInt8(json, "errorChime", settings.errorChime);
-  parsedAny |= readJsonBool(json, "ledEnabled", settings.ledEnabled);
-  parsedAny |= readJsonUInt8(json, "ledPinMode", settings.ledPinMode);
-  parsedAny |= readJsonUInt8(json, "ledBrightnessPercent", settings.ledBrightnessPercent);
-  parsedAny |= readJsonUInt8(json, "ledIdleEffect", settings.ledIdleEffect);
-  parsedAny |= readJsonUInt8(json, "ledSniffEffect", settings.ledSniffEffect);
-  parsedAny |= readJsonBool(json, "ledEventFlashes", settings.ledEventFlashes);
-  parsedAny |= readJsonUInt8(json, "ledStartupEffect", settings.ledStartupEffect);
-  parsedAny |= readJsonUInt8(json, "ledErrorEffect", settings.ledErrorEffect);
-  Serial.printf("[SETTINGS] Import %s from /settings.json\n", parsedAny ? "accepted" : "failed");
-  return parsedAny;
+  bool sawBrightness = false;
+  bool sawVolume = false;
+  uint8_t brightness = parsed.brightnessPercent;
+  uint8_t volume = parsed.soundVolumePercent;
+  parsedAny |= readJsonBool(json, "screenSaverEnabled", parsed.screenSaverEnabled);
+  parsedAny |= readJsonUInt8(json, "screenSaverTimeoutIndex", parsed.screenSaverTimeoutIndex);
+  parsedAny |= readJsonUInt8(json, "screenSaverStyleIndex", parsed.screenSaverStyleIndex);
+  sawBrightness = readJsonUInt8(json, "brightnessPercent", brightness);
+  parsedAny |= sawBrightness;
+  parsedAny |= readJsonBool(json, "soundEnabled", parsed.soundEnabled);
+  sawVolume = readJsonUInt8(json, "soundVolumePercent", volume);
+  parsedAny |= sawVolume;
+  parsedAny |= readJsonUInt8(json, "startupChime", parsed.startupChime);
+  parsedAny |= readJsonUInt8(json, "selectionChime", parsed.selectionChime);
+  parsedAny |= readJsonUInt8(json, "errorChime", parsed.errorChime);
+  parsedAny |= readJsonBool(json, "ledEnabled", parsed.ledEnabled);
+  parsedAny |= readJsonUInt8(json, "ledPinMode", parsed.ledPinMode);
+  parsedAny |= readJsonUInt8(json, "ledBrightnessPercent", parsed.ledBrightnessPercent);
+  parsedAny |= readJsonUInt8(json, "ledIdleEffect", parsed.ledIdleEffect);
+  parsedAny |= readJsonUInt8(json, "ledSniffEffect", parsed.ledSniffEffect);
+  parsedAny |= readJsonBool(json, "ledEventFlashes", parsed.ledEventFlashes);
+  parsedAny |= readJsonUInt8(json, "ledStartupEffect", parsed.ledStartupEffect);
+  parsedAny |= readJsonUInt8(json, "ledErrorEffect", parsed.ledErrorEffect);
+  if (!parsedAny ||
+      (sawBrightness && (brightness < 10U || brightness > 100U)) ||
+      (sawVolume && volume > 100U) ||
+      parsed.ledBrightnessPercent > 100U) {
+    Serial.println("[SETTINGS] Import rejected: no usable fields or out of range");
+    return false;
+  }
+  parsed.brightnessPercent = brightness;
+  parsed.soundVolumePercent = volume;
+  settings = parsed;
+  Serial.println("[SETTINGS] Import accepted from /settings.json");
+  return true;
+}
+
+bool writeSettingsLine(File& file, const char* line) {
+  if (line == nullptr) return false;
+  const size_t wrote = file.print(line);
+  return wrote == std::strlen(line);
 }
 
 bool exportSettingsJson(const UiSettingsSnapshot& settings) {
@@ -3830,29 +3861,71 @@ bool exportSettingsJson(const UiSettingsSnapshot& settings) {
   SharedSpiLock lock(pdMS_TO_TICKS(5000));
   if (!lock.locked()) return false;
   digitalWrite(TFT_CS, HIGH);
-  if (SD.exists("/settings.json") && !SD.remove("/settings.json")) return false;
-  File file = SD.open("/settings.json", FILE_WRITE);
+  constexpr const char* kTempPath = "/settings.json.tmp";
+  constexpr const char* kBackupPath = "/settings.json.bak";
+  constexpr const char* kFinalPath = "/settings.json";
+  if (SD.exists(kTempPath)) SD.remove(kTempPath);
+  File file = SD.open(kTempPath, FILE_WRITE);
   if (!file) return false;
-  file.println("{");
-  file.printf("  \"screenSaverEnabled\": %s,\n", settings.screenSaverEnabled ? "true" : "false");
-  file.printf("  \"screenSaverTimeoutIndex\": %u,\n", settings.screenSaverTimeoutIndex);
-  file.printf("  \"screenSaverStyleIndex\": %u,\n", settings.screenSaverStyleIndex);
-  file.printf("  \"brightnessPercent\": %u,\n", settings.brightnessPercent);
-  file.printf("  \"soundEnabled\": %s,\n", settings.soundEnabled ? "true" : "false");
-  file.printf("  \"soundVolumePercent\": %u,\n", settings.soundVolumePercent);
-  file.printf("  \"startupChime\": %u,\n", settings.startupChime);
-  file.printf("  \"selectionChime\": %u,\n", settings.selectionChime);
-  file.printf("  \"errorChime\": %u,\n", settings.errorChime);
-  file.printf("  \"ledEnabled\": %s,\n", settings.ledEnabled ? "true" : "false");
-  file.printf("  \"ledPinMode\": %u,\n", settings.ledPinMode);
-  file.printf("  \"ledBrightnessPercent\": %u,\n", settings.ledBrightnessPercent);
-  file.printf("  \"ledIdleEffect\": %u,\n", settings.ledIdleEffect);
-  file.printf("  \"ledSniffEffect\": %u,\n", settings.ledSniffEffect);
-  file.printf("  \"ledEventFlashes\": %s,\n", settings.ledEventFlashes ? "true" : "false");
-  file.printf("  \"ledStartupEffect\": %u,\n", settings.ledStartupEffect);
-  file.printf("  \"ledErrorEffect\": %u\n", settings.ledErrorEffect);
-  file.println("}");
+  char body[640];
+  std::snprintf(body, sizeof(body),
+      "{\n"
+      "  \"screenSaverEnabled\": %s,\n"
+      "  \"screenSaverTimeoutIndex\": %u,\n"
+      "  \"screenSaverStyleIndex\": %u,\n"
+      "  \"brightnessPercent\": %u,\n"
+      "  \"soundEnabled\": %s,\n"
+      "  \"soundVolumePercent\": %u,\n"
+      "  \"startupChime\": %u,\n"
+      "  \"selectionChime\": %u,\n"
+      "  \"errorChime\": %u,\n"
+      "  \"ledEnabled\": %s,\n"
+      "  \"ledPinMode\": %u,\n"
+      "  \"ledBrightnessPercent\": %u,\n"
+      "  \"ledIdleEffect\": %u,\n"
+      "  \"ledSniffEffect\": %u,\n"
+      "  \"ledEventFlashes\": %s,\n"
+      "  \"ledStartupEffect\": %u,\n"
+      "  \"ledErrorEffect\": %u\n"
+      "}\n",
+      settings.screenSaverEnabled ? "true" : "false",
+      settings.screenSaverTimeoutIndex,
+      settings.screenSaverStyleIndex,
+      settings.brightnessPercent,
+      settings.soundEnabled ? "true" : "false",
+      settings.soundVolumePercent,
+      settings.startupChime,
+      settings.selectionChime,
+      settings.errorChime,
+      settings.ledEnabled ? "true" : "false",
+      settings.ledPinMode,
+      settings.ledBrightnessPercent,
+      settings.ledIdleEffect,
+      settings.ledSniffEffect,
+      settings.ledEventFlashes ? "true" : "false",
+      settings.ledStartupEffect,
+      settings.ledErrorEffect);
+  const bool wrote = writeSettingsLine(file, body);
   file.close();
+  if (!wrote) {
+    SD.remove(kTempPath);
+    Serial.println("[SETTINGS] Export failed while writing the temporary file");
+    return false;
+  }
+  if (SD.exists(kBackupPath)) SD.remove(kBackupPath);
+  const bool hadOriginal = SD.exists(kFinalPath);
+  if (hadOriginal && !SD.rename(kFinalPath, kBackupPath)) {
+    SD.remove(kTempPath);
+    Serial.println("[SETTINGS] Export failed while saving the previous file");
+    return false;
+  }
+  if (!SD.rename(kTempPath, kFinalPath)) {
+    if (hadOriginal) SD.rename(kBackupPath, kFinalPath);
+    SD.remove(kTempPath);
+    Serial.println("[SETTINGS] Export failed while replacing the settings file");
+    return false;
+  }
+  if (hadOriginal) SD.remove(kBackupPath);
   Serial.println("[SETTINGS] Exported /settings.json");
   return true;
 }
@@ -3969,7 +4042,19 @@ bool handleStorageCommand(StorageCommand command, StorageSnapshot& snapshot,
 
 bool safeSdPath(const char* path) {
   if (path == nullptr || path[0] != '/' || std::strlen(path) >= 241U) return false;
-  if (std::strstr(path, "..") != nullptr || std::strchr(path, '\\') != nullptr) return false;
+  if (std::strchr(path, '\\') != nullptr) return false;
+  const char* cursor = path;
+  while (*cursor != '\0') {
+    while (*cursor == '/') ++cursor;
+    const char* start = cursor;
+    while (*cursor != '\0' && *cursor != '/') ++cursor;
+    const size_t length = static_cast<size_t>(cursor - start);
+    if (length == 0U) continue;
+    if ((length == 1U && start[0] == '.') ||
+        (length == 2U && start[0] == '.' && start[1] == '.')) {
+      return false;
+    }
+  }
   return true;
 }
 

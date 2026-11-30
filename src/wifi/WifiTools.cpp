@@ -567,9 +567,14 @@ void drainPcapQueue(uint8_t budget) {
 }
 
 void stopPcapCapture() {
+  // Drain while logging is still enabled. The drain function ignores the
+  // queue once this flag is cleared, which used to drop the last packets
+  // and still look like a clean stop.
+  if (gPcapLogging && gPcapFile) {
+    drainPcapQueue(255);
+  }
   gPcapLogging = false;
   if (gPcapFile) {
-    drainPcapQueue(255);
     gPcapFile.flush();
     gPcapFile.close();
   }
@@ -577,6 +582,11 @@ void stopPcapCapture() {
   gSnapshot.pcapSavedPackets = gPcapSaved;
   gSnapshot.pcapDroppedPackets = gPcapDropped;
   gSnapshot.pcapQueuedPackets = pcapQueueDepth();
+  if (gSnapshot.pcapQueuedPackets > 0U) {
+    std::snprintf(gSnapshot.detail, sizeof(gSnapshot.detail),
+                  "PCAP CLOSED // %u STILL QUEUED",
+                  static_cast<unsigned>(gSnapshot.pcapQueuedPackets));
+  }
 }
 
 bool beginPcapCapture() {
