@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>WiFi Login</title>
+</head>
+<body>
+    <h1>WiFi Login</h1>
+    <!-- MINIMAL REQUIREMENTS: -->
+    <!-- 1. Form must POST to /post -->
+    <!-- 2. Include username field (name: username, user, or email) -->
+    <!-- 3. Include password field (name: password or pass) -->
+    <form action="/post" method="POST">
+        <input type="text" name="username" placeholder="Username" required>
+        <input type="password" name="password" placeholder="Password" required>
+        <button type="submit">Login</button>
+    </form>
+</body>
+</html>

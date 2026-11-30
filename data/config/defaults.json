@@ -1,0 +1,10 @@
+{
+  "project": "Project SKULLBREAKER V2",
+  "uiVersion": "33",
+  "theme": "skullbreaker-dark",
+  "authorizedUseOnly": true,
+  "soundProfiles": true,
+  "settingsImport": "settings.json",
+  "ouiDatabase": "/vendor/ieee_oui.bin",
+  "ledDefaultPin": 48
+}

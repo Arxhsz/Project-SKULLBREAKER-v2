@@ -1,0 +1,10 @@
+PROJECT SKULLBREAKER V2
+
+Use only with equipment, networks, radio systems, and data you own or are explicitly authorized to test.
+
+WiFi Suite v31 tools are receive-only. The Attacks page is a disabled placeholder. EAPOL / PMKID mode does not save or export authentication payloads or key material.
+
+FIND MY / OPENHAYSTACK
+Use the Find My broadcaster only with a device or item you own or are explicitly
+authorized to test. The app is manual, visible, and time-limited. Never attach or
+place the device on another person or their property without informed consent.

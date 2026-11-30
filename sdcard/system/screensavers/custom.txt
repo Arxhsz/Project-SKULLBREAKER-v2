@@ -1,0 +1,18 @@
+# ASCII frames, separated by ---
+      [ SKB ]
+   SYSTEM IDLE
+   .---------.
+   |  READY  |
+   '---------'
+---
+      [ SKB ]
+   SYSTEM IDLE
+   .---------.
+   | SCAN... |
+   '---------'
+---
+      [ SKB ]
+   SYSTEM IDLE
+   .---------.
+   |  CLEAR  |
+   '---------'

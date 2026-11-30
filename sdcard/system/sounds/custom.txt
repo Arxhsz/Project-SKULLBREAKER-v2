@@ -1,0 +1,8 @@
+# PROJECT SKULLBREAKER CUSTOM SOUND
+# Notation: TONE frequency_hz duration_ms / REST duration_ms
+# Plain text without TONE lines is converted into short scale beeps.
+TONE 523 60
+TONE 659 60
+TONE 784 80
+REST 40
+TONE 1047 120

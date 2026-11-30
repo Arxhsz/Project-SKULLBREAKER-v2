@@ -1,0 +1,18 @@
+{
+  "count24": 39749,
+  "count28": 6484,
+  "count36": 11665,
+  "crc32": 658261807,
+  "fallback_records": 4096,
+  "fallback_size": 141476,
+  "generation_date": 20260716,
+  "size": 1708902,
+  "sources": {
+    "iab": "tools\\ieee-cache\\iab.csv",
+    "mal": "tools\\ieee-cache\\oui.csv",
+    "mam": "tools\\ieee-cache\\mam.csv",
+    "mas": "tools\\ieee-cache\\oui36.csv"
+  },
+  "total": 57898,
+  "version": 1
+}

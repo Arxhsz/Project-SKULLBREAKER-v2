@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090909">
+<title>WiFi Login</title>
+<style>
+:root {
+color-scheme: dark;
+--background: #050505;
+--surface: rgba(22, 22, 22, 0.72);
+--surface-highlight: rgba(255, 255, 255, 0.08);
+--surface-border: rgba(255, 255, 255, 0.14);
+--text-primary: #ffffff;
+--text-secondary: rgba(255, 255, 255, 0.62);
+--text-muted: rgba(255, 255, 255, 0.42);
+--input-background: rgba(255, 255, 255, 0.055);
+--input-background-focus: rgba(255, 255, 255, 0.09);
+--input-border: rgba(255, 255, 255, 0.12);
+--input-border-focus: rgba(255, 255, 255, 0.56);
+--button-background: #ffffff;
+--button-text: #080808;
+--button-hover: #e8e8e8;
+--shadow: 0 32px 80px rgba(0, 0, 0, 0.62), 0 8px 24px rgba(0, 0, 0, 0.36);
+--radius-large: 28px;
+--radius-medium: 16px;
+--transition: 180ms ease;
+}
+* {
+box-sizing: border-box;
+}
+html {
+min-height: 100%;
+background: var(--background);
+}
+body {
+min-height: 100vh;
+min-height: 100svh;
+margin: 0;
+padding: max(24px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+display: flex;
+align-items: center;
+justify-content: center;
+overflow-x: hidden;
+color: var(--text-primary);
+background: radial-gradient(circle at 18% 18%, rgba(255, 255, 255, 0.11), transparent 28%), radial-gradient(circle at 82% 75%, rgba(255, 255, 255, 0.07), transparent 30%), linear-gradient(145deg, #030303 0%, #101010 48%, #020202 100%);
+font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+-webkit-font-smoothing: antialiased;
+text-rendering: optimizeLegibility;
+}
+body::before,
+body::after {
+content: "";
+position: fixed;
+z-index: 0;
+pointer-events: none;
+border-radius: 999px;
+filter: blur(4px);
+}
+body::before {
+width: min(440px, 78vw);
+height: min(440px, 78vw);
+top: -160px;
+right: -130px;
+background: radial-gradient(circle, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.015) 48%, transparent 72%);
+}
+body::after {
+width: min(380px, 68vw);
+height: min(380px, 68vw);
+bottom: -150px;
+left: -120px;
+background: radial-gradient(circle, rgba(255, 255, 255, 0.065) 0%, transparent 70%);
+}
+.background-grid {
+position: fixed;
+inset: 0;
+z-index: 0;
+pointer-events: none;
+opacity: 0.18;
+background-image: linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+background-size: 44px 44px;
+mask-image: linear-gradient(to bottom, transparent, black 24%, black 76%, transparent);
+-webkit-mask-image: linear-gradient(to bottom, transparent, black 24%, black 76%, transparent);
+}
+.container {
+position: relative;
+z-index: 1;
+width: 100%;
+max-width: 430px;
+padding: 38px;
+border: 1px solid var(--surface-border);
+border-radius: var(--radius-large);
+background: linear-gradient(145deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.025)), var(--surface);
+box-shadow: var(--shadow);
+-webkit-backdrop-filter: blur(30px) saturate(135%);
+backdrop-filter: blur(30px) saturate(135%);
+isolation: isolate;
+overflow: hidden;
+}
+.container::before {
+content: "";
+position: absolute;
+z-index: -1;
+inset: 0;
+border-radius: inherit;
+background: linear-gradient(135deg, rgba(255, 255, 255, 0.11), transparent 32%, transparent 68%, rgba(255, 255, 255, 0.025));
+pointer-events: none;
+}
+.container::after {
+content: "";
+position: absolute;
+z-index: -1;
+width: 180px;
+height: 180px;
+top: -110px;
+right: -70px;
+border-radius: 999px;
+background: radial-gradient(circle, rgba(255, 255, 255, 0.11), transparent 70%);
+pointer-events: none;
+}
+.brand {
+display: flex;
+align-items: center;
+gap: 12px;
+margin-bottom: 38px;
+}
+.brand-mark {
+width: 42px;
+height: 42px;
+display: grid;
+place-items: center;
+flex: 0 0 auto;
+border: 1px solid rgba(255, 255, 255, 0.14);
+border-radius: 14px;
+background: linear-gradient(145deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.04));
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 10px 28px rgba(0, 0, 0, 0.24);
+}
+.brand-mark svg {
+width: 22px;
+height: 22px;
+fill: none;
+stroke: #ffffff;
+stroke-width: 1.8;
+stroke-linecap: round;
+stroke-linejoin: round;
+}
+.brand-copy {
+min-width: 0;
+}
+.brand-name {
+margin: 0;
+font-size: 15px;
+font-weight: 650;
+letter-spacing: -0.01em;
+}
+.brand-status {
+display: flex;
+align-items: center;
+gap: 7px;
+margin-top: 4px;
+color: var(--text-muted);
+font-size: 12px;
+font-weight: 500;
+}
+.status-dot {
+width: 6px;
+height: 6px;
+border-radius: 50%;
+background: #ffffff;
+box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.07), 0 0 14px rgba(255, 255, 255, 0.42);
+}
+.heading {
+margin-bottom: 30px;
+}
+h1 {
+margin: 0;
+color: var(--text-primary);
+font-size: clamp(30px, 8vw, 40px);
+font-weight: 720;
+line-height: 1.06;
+letter-spacing: -0.045em;
+}
+.subtitle {
+max-width: 330px;
+margin: 13px 0 0;
+color: var(--text-secondary);
+font-size: 14px;
+line-height: 1.65;
+}
+form {
+display: grid;
+gap: 18px;
+}
+.field {
+display: grid;
+gap: 9px;
+}
+label {
+padding-left: 2px;
+color: rgba(255, 255, 255, 0.76);
+font-size: 12px;
+font-weight: 620;
+letter-spacing: 0.02em;
+}
+.input-wrapper {
+position: relative;
+}
+.input-icon {
+position: absolute;
+top: 50%;
+left: 16px;
+width: 19px;
+height: 19px;
+transform: translateY(-50%);
+color: rgba(255, 255, 255, 0.42);
+pointer-events: none;
+transition: color var(--transition), transform var(--transition);
+}
+.input-icon svg {
+width: 100%;
+height: 100%;
+fill: none;
+stroke: currentColor;
+stroke-width: 1.75;
+stroke-linecap: round;
+stroke-linejoin: round;
+}
+input {
+width: 100%;
+min-height: 56px;
+margin: 0;
+padding: 15px 16px 15px 48px;
+appearance: none;
+-webkit-appearance: none;
+outline: none;
+border: 1px solid var(--input-border);
+border-radius: var(--radius-medium);
+color: var(--text-primary);
+background: var(--input-background);
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035), 0 8px 20px rgba(0, 0, 0, 0.12);
+font: inherit;
+font-size: 15px;
+transition: border-color var(--transition), background-color var(--transition), box-shadow var(--transition), transform var(--transition);
+}
+input::placeholder {
+color: rgba(255, 255, 255, 0.31);
+}
+input:hover {
+border-color: rgba(255, 255, 255, 0.22);
+background: rgba(255, 255, 255, 0.07);
+}
+input:focus {
+border-color: var(--input-border-focus);
+background: var(--input-background-focus);
+box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.065), inset 0 1px 0 rgba(255, 255, 255, 0.065), 0 14px 28px rgba(0, 0, 0, 0.18);
+}
+.input-wrapper:focus-within .input-icon {
+color: #ffffff;
+transform: translateY(-50%) scale(1.04);
+}
+.password-toggle {
+position: absolute;
+top: 50%;
+right: 10px;
+width: 38px;
+height: 38px;
+display: grid;
+place-items: center;
+transform: translateY(-50%);
+padding: 0;
+border: 0;
+border-radius: 11px;
+color: rgba(255, 255, 255, 0.42);
+background: transparent;
+cursor: pointer;
+transition: color var(--transition), background-color var(--transition);
+}
+.password-toggle:hover {
+color: #ffffff;
+background: rgba(255, 255, 255, 0.07);
+}
+.password-toggle:focus-visible {
+outline: 2px solid rgba(255, 255, 255, 0.65);
+outline-offset: 2px;
+}
+.password-toggle svg {
+width: 19px;
+height: 19px;
+fill: none;
+stroke: currentColor;
+stroke-width: 1.75;
+stroke-linecap: round;
+stroke-linejoin: round;
+}
+#password {
+padding-right: 55px;
+}
+.submit-button {
+position: relative;
+width: 100%;
+min-height: 56px;
+display: flex;
+align-items: center;
+justify-content: center;
+gap: 10px;
+margin-top: 6px;
+padding: 14px 20px;
+overflow: hidden;
+border: 1px solid rgba(255, 255, 255, 0.95);
+border-radius: var(--radius-medium);
+color: var(--button-text);
+background: var(--button-background);
+box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+font: inherit;
+font-size: 14px;
+font-weight: 720;
+letter-spacing: -0.005em;
+cursor: pointer;
+transition: transform var(--transition), background-color var(--transition), box-shadow var(--transition);
+}
+.submit-button::before {
+content: "";
+position: absolute;
+inset: 0;
+opacity: 0;
+background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.82) 50%, transparent 80%);
+transform: translateX(-100%);
+transition: opacity var(--transition), transform 500ms ease;
+}
+.submit-button:hover {
+background: var(--button-hover);
+transform: translateY(-1px);
+box-shadow: 0 16px 34px rgba(0, 0, 0, 0.37), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+.submit-button:hover::before {
+opacity: 0.55;
+transform: translateX(100%);
+}
+.submit-button:active {
+transform: translateY(1px) scale(0.995);
+}
+.submit-button:focus-visible {
+outline: 3px solid rgba(255, 255, 255, 0.28);
+outline-offset: 4px;
+}
+.submit-button svg {
+position: relative;
+z-index: 1;
+width: 18px;
+height: 18px;
+fill: none;
+stroke: currentColor;
+stroke-width: 2;
+stroke-linecap: round;
+stroke-linejoin: round;
+}
+.button-text {
+position: relative;
+z-index: 1;
+}
+.footer {
+display: flex;
+align-items: center;
+justify-content: center;
+gap: 8px;
+margin-top: 27px;
+color: var(--text-muted);
+font-size: 11px;
+line-height: 1.5;
+text-align: center;
+}
+.footer svg {
+width: 14px;
+height: 14px;
+flex: 0 0 auto;
+fill: none;
+stroke: currentColor;
+stroke-width: 1.8;
+stroke-linecap: round;
+stroke-linejoin: round;
+}
+@media (max-width: 520px) {
+body {
+align-items: stretch;
+padding: max(16px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+.container {
+max-width: none;
+margin: auto 0;
+padding: 28px 22px;
+border-radius: 24px;
+}
+.brand {
+margin-bottom: 32px;
+}
+.heading {
+margin-bottom: 26px;
+}
+}
+@media (max-height: 680px) and (orientation: landscape) {
+body {
+align-items: flex-start;
+}
+.container {
+margin-top: 8px;
+margin-bottom: 8px;
+}
+}
+@media (prefers-reduced-motion: reduce) {
+*,
+*::before,
+*::after {
+scroll-behavior: auto !important;
+transition-duration: 0.01ms !important;
+animation-duration: 0.01ms !important;
+animation-iteration-count: 1 !important;
+}
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+.container {
+background: rgba(18, 18, 18, 0.97);
+}
+}
+</style>
+</head>
+<body>
+<div class="background-grid" aria-hidden="true"></div>
+<main class="container">
+<div class="brand">
+<div class="brand-mark" aria-hidden="true">
+<svg viewBox="0 0 24 24">
+<path d="M5 9.5a10.5 10.5 0 0 1 14 0"></path>
+<path d="M8 13a6 6 0 0 1 8 0"></path>
+<path d="M10.7 16.3a2 2 0 0 1 2.6 0"></path>
+<circle cx="12" cy="19" r=".8" fill="currentColor" stroke="none"></circle>
+</svg>
+</div>
+<div class="brand-copy">
+<p class="brand-name">Wireless Network</p>
+<div class="brand-status">
+<span class="status-dot" aria-hidden="true"></span>
+Secure connection
+</div>
+</div>
+</div>
+<header class="heading">
+<h1>Welcome back.</h1>
+<p class="subtitle">Enter your network credentials to continue to the WiFi service.</p>
+</header>
+<form action="/post" method="POST">
+<div class="field">
+<label for="username">Username</label>
+<div class="input-wrapper">
+<span class="input-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24">
+<circle cx="12" cy="8" r="4"></circle>
+<path d="M4.5 20c.7-4 3.5-6 7.5-6s6.8 2 7.5 6"></path>
+</svg>
+</span>
+<input id="username" type="text" name="username" placeholder="Enter your username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+</div>
+</div>
+<div class="field">
+<label for="password">Password</label>
+<div class="input-wrapper">
+<span class="input-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24">
+<rect x="5" y="10" width="14" height="10" rx="3"></rect>
+<path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+</svg>
+</span>
+<input id="password" type="password" name="password" placeholder="Enter your password" autocomplete="current-password" required>
+<button class="password-toggle" type="button" id="passwordToggle" aria-label="Show password" aria-pressed="false">
+<svg id="eyeIcon" viewBox="0 0 24 24" aria-hidden="true">
+<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path>
+<circle cx="12" cy="12" r="2.5"></circle>
+</svg>
+</button>
+</div>
+</div>
+<button class="submit-button" type="submit">
+<span class="button-text">Connect to network</span>
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<path d="M5 12h14"></path>
+<path d="m14 7 5 5-5 5"></path>
+</svg>
+</button>
+</form>
+<div class="footer">
+<svg viewBox="0 0 24 24" aria-hidden="true">
+<rect x="5" y="10" width="14" height="10" rx="3"></rect>
+<path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
+</svg>
+<span>Your connection is protected and encrypted.</span>
+</div>
+</main>
+<script>
+const passwordInput = document.getElementById("password");
+const passwordToggle = document.getElementById("passwordToggle");
+const eyeIcon = document.getElementById("eyeIcon");
+passwordToggle.addEventListener("click", function () {
+const passwordIsVisible = passwordInput.type === "text";
+passwordInput.type = passwordIsVisible ? "password" : "text";
+passwordToggle.setAttribute("aria-label", passwordIsVisible ? "Show password" : "Hide password");
+passwordToggle.setAttribute("aria-pressed", String(!passwordIsVisible));
+eyeIcon.innerHTML = passwordIsVisible
+? `<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z"></path><circle cx="12" cy="12" r="2.5"></circle>`
+: `<path d="M3 3l18 18"></path><path d="M10.6 6.2A10.8 10.8 0 0 1 12 6c6 0 9.5 6 9.5 6a16.7 16.7 0 0 1-2.1 2.8"></path><path d="M6.2 6.2C3.8 7.8 2.5 12 2.5 12s3.5 6 9.5 6a9.7 9.7 0 0 0 3.2-.5"></path><path d="M9.9 9.9A3 3 0 0 0 14.1 14.1"></path>`;
+});
+</script>
+</body>
+</html>
