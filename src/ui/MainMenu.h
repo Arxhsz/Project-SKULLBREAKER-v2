@@ -469,6 +469,7 @@ class MainMenu {
   bool statusClockNow(uint8_t& hour, uint8_t& minute) const;
   bool localStatusClock(uint8_t& hour, uint8_t& minute) const;
   void formatStatusClock(uint8_t hour24, uint8_t minute, char* out, size_t outSize) const;
+  void setManualLocalTime(uint8_t localHour, uint8_t localMinute);
   void changeGpsSetting(int8_t direction, bool activate);
   void formatTimeZone(char* out, size_t outSize) const;
   void applyBrightness(uint8_t percent);
