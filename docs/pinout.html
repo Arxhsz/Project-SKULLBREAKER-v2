@@ -1,37 +1,4 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Pinout // Skull Breaker V2</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap">
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <div class="wrap">
-    <header class="top">
-      <a class="brand" href="index.html"><img src="logo.png" alt=""><span>SKULL BREAKER<small>FIELD MANUAL</small></span></a>
-      <div class="board">ESP32-S3 N16R8</div>
-    </header>
-    <nav class="nav">
-      <a href="index.html">Manual</a>
-      <a href="interface.html">Interface</a>
-      <a href="wifi.html">Wi-Fi</a>
-      <a href="bluetooth.html">Bluetooth</a>
-      <a href="subghz.html">Sub-GHz</a>
-      <a href="ghz24.html">2.4 GHz</a>
-      <a href="tools.html">Tools</a>
-      <a href="system.html">System</a>
-      <a href="pinout.html" aria-current="page">Pinout</a>
-      <a href="flash.html">Flash</a>
-    </nav>
-    <div class="pagehead">
-      <div>
-        <div class="kicker">08 // PINOUT SHEET</div>
-        <h1>ESP32-S3 N16R8</h1>
-        <p>One job per pin. 16 MB flash, 8 MB PSRAM, flash mode DIO. Print this page if you want it on the bench.</p>
-      </div>
-    </div>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="V2 board wiring reference. Check the source configuration before making electrical changes."><title>Pinout // SKULL BREAKER V2</title><link rel="icon" href="logo.png"><link rel="stylesheet" href="style.css"><script defer src="menu-data.js"></script><script defer src="manual.js"></script></head><body><a class="skip" href="#main">Skip to content</a><header class="topbar"><a class="brand" href="index.html"><img src="logo.png" alt=""><span>SKULL BREAKER<small>V2 / FIELD MANUAL</small></span></a><div class="top-actions"><a href="https://github.com/Arxhsz/Project-SKULLBREAKER-v2">GitHub ↗</a><button class="menu-toggle" aria-controls="sidebar" aria-expanded="false">Menu</button></div></header><div class="shell"><nav id="sidebar" class="sidebar" aria-label="Field manual"><div class="search-box"><label class="eyebrow" for="search">Search reference</label><input id="search" type="search" placeholder="Find an app or topic"><div class="search-results" aria-live="polite"></div></div><div class="group"><h2>START</h2><a href="index.html">Overview</a><a href="interface.html">Interface & controls</a><a href="hardware.html">Hardware</a></div><div class="group"><h2>MODULES</h2><a href="wifi.html">Wi-Fi</a><a href="bluetooth.html">Bluetooth</a><a href="subghz.html">Sub-GHz</a><a href="ghz24.html">2.4 GHz</a><a href="tools.html">Tools</a><a href="files.html">Files</a></div><div class="group"><h2>SYSTEM</h2><a href="system.html">Settings</a><a href="storage.html">Storage</a><a href="pinout.html" aria-current="page">Pinout</a><a href="flash.html">Firmware installer</a><a href="troubleshooting.html">Troubleshooting</a></div></nav><main class="main" id="main"><header class="pagehead"><div class="eyebrow">V2 / FIELD REFERENCE / 12</div><h1>Pinout</h1><p>V2 board wiring reference. Check the source configuration before making electrical changes.</p></header><section id="wiring" class="section"><h2>GPIO reference</h2>
     <div class="sheet">
       <div class="chipbox">
         <div>
@@ -113,7 +80,4 @@
         </section>
       </div>
     </div>
-    <footer class="foot">SKULL BREAKER V2 // ESP32-S3 N16R8 // v3 IS COMING</footer>
-  </div>
-</body>
-</html>
+    </section><section id="notes" class="section"><h2>Electrical notes</h2><p>GPIO ownership is not universally one-function-per-pin: the radio CE and GDO0 lines are shared. GPIO19/20 are assigned to board peripherals. Verify the exact V2 hardware before connecting a new module.</p></section><nav class="pager" aria-label="Adjacent pages"><a class="button" href="storage.html">← Storage</a><a class="button" href="flash.html">Firmware installer →</a></nav><footer class="footer">SKULL BREAKER V2 / FIRMWARE 1.0.0 / <a href="https://github.com/Arxhsz/Project-SKULLBREAKER-v2">SOURCE</a></footer></main><aside class="toc" aria-label="On this page"><div class="eyebrow">ON THIS PAGE</div></aside></div></body></html>
