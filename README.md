@@ -34,19 +34,19 @@ V2 is the successor to the [original ESP32 breadboard proof of concept](https://
 
 **Hardware revision:** V2  
 **First public firmware release:** v1.0.0  
-**Current firmware:** [v1.0.3](https://github.com/Arxhsz/Project-SKULLBREAKER-v2/releases/tag/v1.0.3)  
+**Current firmware:** [v1.0.4](https://github.com/Arxhsz/Project-SKULLBREAKER-v2/releases/tag/v1.0.4)  
 **Development:** Ongoing
 
-The [web flasher](https://arxhsz.github.io/Project-SKULLBREAKER-v2/flash.html) installs v1.0.3 from Chrome or Edge. `COM5` in the command below is only an example port. This board must be flashed in DIO mode.
+The [web flasher](https://arxhsz.github.io/Project-SKULLBREAKER-v2/flash.html) installs v1.0.4 from Chrome or Edge. `COM5` in the command below is only an example port. This board must be flashed in DIO mode.
 
 | File | Flash address | What it is |
 | --- | --- | --- |
 | `bootloader.bin` | `0x0` | ESP32-S3 bootloader |
 | `partitions.bin` | `0x8000` | 16 MB partition table |
-| `skullbreaker-v1.0.3.bin` | `0x10000` | The firmware |
+| `skullbreaker-v1.0.4.bin` | `0x10000` | The firmware |
 
 ```text
-esptool.py --chip esp32s3 --port COM5 --baud 460800 write_flash --flash_mode dio --flash_freq 80m --flash_size 16MB 0x0 bootloader.bin 0x8000 partitions.bin 0x10000 skullbreaker-v1.0.3.bin
+esptool.py --chip esp32s3 --port COM5 --baud 460800 write_flash --flash_mode dio --flash_freq 80m --flash_size 16MB 0x0 bootloader.bin 0x8000 partitions.bin 0x10000 skullbreaker-v1.0.4.bin
 ```
 
 > **Authorized use only:** This project is intended for education, electronics research, defensive diagnostics and controlled testing on equipment you own or have explicit permission to test. Some firmware functions can affect nearby systems. Follow applicable radio regulations, privacy laws and testing restrictions. Do not use the device to disrupt communications or access third-party systems.

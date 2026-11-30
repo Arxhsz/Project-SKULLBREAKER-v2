@@ -1,6 +1,7 @@
 #include "ui/MainMenu.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -412,8 +413,11 @@ constexpr const char* kGpsHomeSubLabels[kGpsHomeItemCount] = {
 };
 constexpr uint8_t kGpsSettingCount = 6;
 constexpr uint8_t kGpsSettingVisible = 8;
+constexpr uint8_t kGpsSetTimeIndex = 3;
+constexpr uint8_t kGpsSyncNowIndex = 4;
+constexpr uint8_t kGpsDiagnosticsIndex = 5;
 constexpr const char* kGpsSettingLabels[kGpsSettingCount] = {
-    "STATUS CLOCK", "TIME ZONE", "TIME FORMAT", "SET HOUR", "SET MINUTE", "DIAGNOSTICS"};
+    "STATUS CLOCK", "TIME ZONE", "TIME FORMAT", "SET TIME", "SYNC TIME NOW", "DIAGNOSTICS"};
 constexpr uint8_t kGpsWardriveItemCount = 3;
 constexpr const char* kGpsWardriveLabels[kGpsWardriveItemCount] = {
     "CAPTURE MODE",
@@ -1970,8 +1974,35 @@ void MainMenu::saveStatusClock() {
   clockSavedAt_ = millis();
 }
 
+bool MainMenu::gpsTimeReliable(const GpsLiveData& data) const {
+  if (!data.timeValid || data.hour > 23U || data.minute > 59U || data.second > 59U) {
+    return false;
+  }
+  if (!data.dateValid || data.year < 2024U || data.year > 2099U ||
+      data.month < 1U || data.month > 12U || data.day < 1U || data.day > 31U) {
+    return false;
+  }
+  const bool positioned = data.locationValid || data.fixQuality > 0U || data.fixType >= 2U;
+  const bool enoughSatellites = data.satellitesUsedValid && data.satellitesUsed >= 4U;
+  return positioned || enoughSatellites;
+}
+
 void MainMenu::noteGpsClock(const GpsLiveData& data) {
-  if (!gpsClockSync_ || !data.timeValid) return;
+  if (!gpsClockSync_) {
+    gpsTimeWaiting_ = false;
+    return;
+  }
+  if (!gpsTimeReliable(data)) {
+    if (!gpsTimeWaiting_) {
+      gpsTimeWaiting_ = true;
+      playSoundEvent(SoundEvent::Error, errorChime_);
+      triggerStatusLedEvent(StatusLedEvent::Error);
+      if (screen_ == Screen::GpsSettings) drawGpsSettingsScreen();
+    }
+    return;
+  }
+  const bool wasWaiting = gpsTimeWaiting_;
+  gpsTimeWaiting_ = false;
   uint8_t shownHour = 0;
   uint8_t shownMinute = 0;
   const bool hadClock = statusClockNow(shownHour, shownMinute);
@@ -1983,6 +2014,7 @@ void MainMenu::noteGpsClock(const GpsLiveData& data) {
   clockBaseMs_ = millis();
   clockValid_ = true;
   if (changed) saveStatusClock();
+  if (wasWaiting && screen_ == Screen::GpsSettings) drawGpsSettingsScreen();
 }
 
 bool MainMenu::statusClockNow(uint8_t& hour, uint8_t& minute) const {
@@ -2028,19 +2060,149 @@ void MainMenu::formatStatusClock(uint8_t hour24, uint8_t minute,
                 static_cast<unsigned>(minute));
 }
 
-void MainMenu::setManualLocalTime(uint8_t localHour, uint8_t localMinute) {
+void MainMenu::setManualLocalTime(uint8_t localHour, uint8_t localMinute,
+                                  uint8_t localSecond, bool enterManual) {
+  if (localHour > 23U || localMinute > 59U || localSecond > 59U) return;
   int total = static_cast<int>(localHour) * 60 + static_cast<int>(localMinute) -
       timeZoneMinutes_;
   total %= 24 * 60;
   if (total < 0) total += 24 * 60;
   clockHour_ = static_cast<uint8_t>(total / 60);
   clockMinute_ = static_cast<uint8_t>(total % 60);
-  clockSecond_ = 0;
+  clockSecond_ = localSecond;
   clockBaseMs_ = millis();
   clockValid_ = true;
-  gpsClockSync_ = false;
+  if (enterManual) gpsClockSync_ = false;
   drawnClockMinute_ = 0xFF;
   saveStatusClock();
+}
+
+bool MainMenu::setLocalClockFromHost(uint8_t hour, uint8_t minute, uint8_t second,
+                                     bool enterManual) {
+  if (hour > 23U || minute > 59U || second > 59U) return false;
+  setManualLocalTime(hour, minute, second, enterManual);
+  saveUiPreferences();
+  if (screen_ == Screen::GpsSettings) drawGpsSettingsScreen();
+  return true;
+}
+
+bool MainMenu::takePcClock(uint8_t& hour, uint8_t& minute, uint8_t& second) {
+  while (Serial.available() > 0) Serial.read();
+  Serial.println("[TIME] SYNC?");
+  char line[48] = {0};
+  uint8_t used = 0;
+  const uint32_t deadline = millis() + 1000U;
+  while (static_cast<int32_t>(deadline - millis()) > 0) {
+    while (Serial.available() > 0) {
+      const int raw = Serial.read();
+      if (raw < 0) break;
+      const char value = static_cast<char>(raw);
+      if (value == '\r') continue;
+      if (value != '\n') {
+        if (used < sizeof(line) - 1U) line[used++] = value;
+        else used = static_cast<uint8_t>(sizeof(line));
+        continue;
+      }
+      if (used >= sizeof(line)) {
+        used = 0;
+        continue;
+      }
+      line[used] = '\0';
+      used = 0;
+      const char* cursor = line;
+      while (*cursor == ' ' || *cursor == '\t') ++cursor;
+      if (std::toupper(static_cast<unsigned char>(cursor[0])) != 'T' ||
+          std::toupper(static_cast<unsigned char>(cursor[1])) != 'I' ||
+          std::toupper(static_cast<unsigned char>(cursor[2])) != 'M' ||
+          std::toupper(static_cast<unsigned char>(cursor[3])) != 'E') {
+        continue;
+      }
+      cursor += 4;
+      while (*cursor == ' ' || *cursor == '\t') ++cursor;
+      unsigned parsedHour = 0;
+      unsigned parsedMinute = 0;
+      unsigned parsedSecond = 0;
+      auto readNumber = [](const char*& text, unsigned& number, unsigned maximum) {
+        if (!std::isdigit(static_cast<unsigned char>(*text))) return false;
+        unsigned parsed = 0;
+        int digits = 0;
+        while (std::isdigit(static_cast<unsigned char>(*text)) && digits < 2) {
+          parsed = parsed * 10U + static_cast<unsigned>(*text - '0');
+          ++text;
+          ++digits;
+        }
+        if (digits == 0 || parsed > maximum) return false;
+        number = parsed;
+        return true;
+      };
+      bool parsed = readNumber(cursor, parsedHour, 23U) && *cursor == ':';
+      if (parsed) {
+        ++cursor;
+        parsed = readNumber(cursor, parsedMinute, 59U);
+      }
+      if (parsed && *cursor == ':') {
+        ++cursor;
+        parsed = readNumber(cursor, parsedSecond, 59U);
+      }
+      while (*cursor == ' ' || *cursor == '\t') ++cursor;
+      if (!parsed || *cursor != '\0') continue;
+      hour = static_cast<uint8_t>(parsedHour);
+      minute = static_cast<uint8_t>(parsedMinute);
+      second = static_cast<uint8_t>(parsedSecond);
+      return true;
+    }
+    delay(20);
+  }
+  return false;
+}
+
+bool MainMenu::syncStatusClock() {
+  clockSyncResult_ = 4U;
+  if (screen_ == Screen::GpsSettings) drawGpsSettingsScreen();
+  uint8_t hour = 0;
+  uint8_t minute = 0;
+  uint8_t second = 0;
+  if (takePcClock(hour, minute, second) &&
+      setLocalClockFromHost(hour, minute, second, false)) {
+    clockSyncResult_ = 1U;
+    Serial.println("[TIME] SYNC PC");
+  } else if (syncStatusClockFromGps()) {
+    clockSyncResult_ = 2U;
+    Serial.println("[TIME] SYNC GPS");
+  } else {
+    clockSyncResult_ = 3U;
+    Serial.println("[TIME] NO SOURCE // CHECK USB TO PC");
+  }
+  if (screen_ == Screen::GpsSettings) drawGpsSettingsScreen();
+  return clockSyncResult_ == 1U || clockSyncResult_ == 2U;
+}
+
+bool MainMenu::syncStatusClockFromGps() {
+  if (!gpsTimeReliable(gpsLive_)) return false;
+  clockHour_ = gpsLive_.hour;
+  clockMinute_ = gpsLive_.minute;
+  clockSecond_ = gpsLive_.second;
+  clockBaseMs_ = millis();
+  clockValid_ = true;
+  drawnClockMinute_ = 0xFF;
+  saveStatusClock();
+  if (screen_ == Screen::GpsSettings) drawGpsSettingsScreen();
+  return true;
+}
+
+bool MainMenu::localClockForHost(uint8_t& hour, uint8_t& minute, uint8_t& second,
+                                 bool& gpsSync, int16_t& timeZoneMinutes) const {
+  gpsSync = gpsClockSync_;
+  timeZoneMinutes = timeZoneMinutes_;
+  if (!localStatusClock(hour, minute)) {
+    second = 0;
+    return false;
+  }
+  const uint32_t elapsed = (millis() - clockBaseMs_) / 1000U;
+  const uint32_t total = static_cast<uint32_t>(clockHour_) * 3600U +
+      static_cast<uint32_t>(clockMinute_) * 60U + clockSecond_ + elapsed;
+  second = static_cast<uint8_t>(total % 60U);
+  return true;
 }
 
 
@@ -2619,10 +2781,10 @@ void MainMenu::tick() {
       skull::isSwiftPairMessageCounterUpdated()) {
     skull::clearSwiftPairMessageCounterUpdated();
 
-    constexpr int16_t kStatusX = 140;
-    constexpr int16_t kStatusY = 299;
-    constexpr int16_t kStatusWidth = 88;
-    constexpr int16_t kStatusHeight = 14;
+    constexpr int16_t kStatusX = 120;
+    constexpr int16_t kStatusY = 300;
+    constexpr int16_t kStatusWidth = 112;
+    constexpr int16_t kStatusHeight = 16;
     char statusText[32] = {0};
     uint16_t statusColor = kDim;
 
@@ -2643,7 +2805,7 @@ void MainMenu::tick() {
 
     display_.fillRect(kStatusX, kStatusY, kStatusWidth, kStatusHeight, kBlack);
     if (statusText[0] != '\0') {
-      drawTechText(228 - measureTechText(statusText, 1, 1), 301,
+      drawTechText(228 - measureTechText(statusText, 1, 1), 305,
                    statusText, statusColor, 1, 1);
     }
     presentRegion(kStatusX, kStatusY, kStatusWidth, kStatusHeight);
@@ -3187,44 +3349,11 @@ void MainMenu::moveUp() {
     drawFileActionsScreen();
     return;
   }
-  if (screen_ == Screen::FileRenameKeyboard) {
-    if (keyboardSelected_ >= 6U) {
-      keyboardSelected_ = static_cast<uint8_t>(keyboardSelected_ - 6U);
-    } else {
-      // Wrap from top row to bottom row
-      keyboardSelected_ = 41U;  // BACKSPACE key
-    }
-    drawFileRenameKeyboard();
-    return;
-  }
-  if (screen_ == Screen::WifiSSIDKeyboard) {
-    if (keyboardSelected_ >= 6U) {
-      keyboardSelected_ = static_cast<uint8_t>(keyboardSelected_ - 6U);
-    } else {
-      // Wrap from top row to bottom row
-      keyboardSelected_ = 41U;  // BACKSPACE key
-    }
-    drawSSIDKeyboard();
-    return;
-  }
-  if (screen_ == Screen::WifiPasswordKeyboard) {
-    if (keyboardSelected_ >= 6U) {
-      keyboardSelected_ = static_cast<uint8_t>(keyboardSelected_ - 6U);
-    } else {
-      // Wrap from top row to bottom row
-      keyboardSelected_ = 41U;  // BACKSPACE key
-    }
-    drawPasswordKeyboard();
-    return;
-  }
-  if (screen_ == Screen::SwiftPairMessageKeyboard) {
-    if (keyboardSelected_ >= 6U) {
-      keyboardSelected_ = static_cast<uint8_t>(keyboardSelected_ - 6U);
-    } else {
-      // Wrap from top row to bottom row (SEND key area)
-      keyboardSelected_ = 41U;  // BACKSPACE key
-    }
-    drawSwiftPairMessageKeyboard();
+  if (screen_ == Screen::FileRenameKeyboard ||
+      screen_ == Screen::WifiSSIDKeyboard ||
+      screen_ == Screen::WifiPasswordKeyboard ||
+      screen_ == Screen::SwiftPairMessageKeyboard) {
+    moveKeyboard(0, -1);
     return;
   }
   if (screen_ == Screen::FileViewer) {
@@ -3676,24 +3805,11 @@ void MainMenu::moveDown() {
     drawFileActionsScreen();
     return;
   }
-  if (screen_ == Screen::FileRenameKeyboard) {
-    if (keyboardSelected_ + 6U < 42U) keyboardSelected_ = static_cast<uint8_t>(keyboardSelected_ + 6U);
-    drawFileRenameKeyboard();
-    return;
-  }
-  if (screen_ == Screen::WifiSSIDKeyboard) {
-    if (keyboardSelected_ + 6U < 42U) keyboardSelected_ = static_cast<uint8_t>(keyboardSelected_ + 6U);
-    drawSSIDKeyboard();
-    return;
-  }
-  if (screen_ == Screen::WifiPasswordKeyboard) {
-    if (keyboardSelected_ + 6U < 42U) keyboardSelected_ = static_cast<uint8_t>(keyboardSelected_ + 6U);
-    drawPasswordKeyboard();
-    return;
-  }
-  if (screen_ == Screen::SwiftPairMessageKeyboard) {
-    if (keyboardSelected_ + 6U < 42U) keyboardSelected_ = static_cast<uint8_t>(keyboardSelected_ + 6U);
-    drawSwiftPairMessageKeyboard();
+  if (screen_ == Screen::FileRenameKeyboard ||
+      screen_ == Screen::WifiSSIDKeyboard ||
+      screen_ == Screen::WifiPasswordKeyboard ||
+      screen_ == Screen::SwiftPairMessageKeyboard) {
+    moveKeyboard(0, 1);
     return;
   }
   if (screen_ == Screen::FileViewer) {
@@ -4106,24 +4222,11 @@ void MainMenu::moveLeft() {
   if (wakeIfScreenSaverActive()) return;
   recordActivity();
   if (screen_ == Screen::Main) { if (selected_ < 6) setSelection(selected_^1U); return; }
-  if (screen_ == Screen::FileRenameKeyboard) {
-    if ((keyboardSelected_ % 6U) > 0U) --keyboardSelected_;
-    drawFileRenameKeyboard();
-    return;
-  }
-  if (screen_ == Screen::WifiSSIDKeyboard) {
-    if ((keyboardSelected_ % 6U) > 0U) --keyboardSelected_;
-    drawSSIDKeyboard();
-    return;
-  }
-  if (screen_ == Screen::WifiPasswordKeyboard) {
-    if ((keyboardSelected_ % 6U) > 0U) --keyboardSelected_;
-    drawPasswordKeyboard();
-    return;
-  }
-  if (screen_ == Screen::SwiftPairMessageKeyboard) {
-    if ((keyboardSelected_ % 6U) > 0U) --keyboardSelected_;
-    drawSwiftPairMessageKeyboard();
+  if (screen_ == Screen::FileRenameKeyboard ||
+      screen_ == Screen::WifiSSIDKeyboard ||
+      screen_ == Screen::WifiPasswordKeyboard ||
+      screen_ == Screen::SwiftPairMessageKeyboard) {
+    moveKeyboard(-1, 0);
     return;
   }
   if (screen_ == Screen::FileViewer) {
@@ -4305,24 +4408,11 @@ void MainMenu::moveRight() {
     }
     return;
   }
-  if (screen_ == Screen::FileRenameKeyboard) {
-    if ((keyboardSelected_ % 6U) < 5U && keyboardSelected_ + 1U < 42U) ++keyboardSelected_;
-    drawFileRenameKeyboard();
-    return;
-  }
-  if (screen_ == Screen::WifiSSIDKeyboard) {
-    if ((keyboardSelected_ % 6U) < 5U && keyboardSelected_ + 1U < 42U) ++keyboardSelected_;
-    drawSSIDKeyboard();
-    return;
-  }
-  if (screen_ == Screen::WifiPasswordKeyboard) {
-    if ((keyboardSelected_ % 6U) < 5U && keyboardSelected_ + 1U < 42U) ++keyboardSelected_;
-    drawPasswordKeyboard();
-    return;
-  }
-  if (screen_ == Screen::SwiftPairMessageKeyboard) {
-    if ((keyboardSelected_ % 6U) < 5U && keyboardSelected_ + 1U < 42U) ++keyboardSelected_;
-    drawSwiftPairMessageKeyboard();
+  if (screen_ == Screen::FileRenameKeyboard ||
+      screen_ == Screen::WifiSSIDKeyboard ||
+      screen_ == Screen::WifiPasswordKeyboard ||
+      screen_ == Screen::SwiftPairMessageKeyboard) {
+    moveKeyboard(1, 0);
     return;
   }
   if (screen_ == Screen::FileViewer) {
@@ -5152,7 +5242,7 @@ void MainMenu::activateSelection() {
       if (fileActionSelected_ == 0) beginFileRename();
       else {
         fileDeleteMarkedMode_ = false;
-        fileDeleteReturnScreen_ = Screen::FileManager;
+        fileDeleteReturnScreen_ = Screen::FileActions;
         fileDeleteSelected_ = 0;
         transitionTo(Screen::FileDeleteConfirm, true);
       }
@@ -9238,16 +9328,74 @@ void MainMenu::formatTimeZone(char* out, size_t outSize) const {
 }
 
 void MainMenu::changeGpsSetting(int8_t direction, bool activate) {
-  if (gpsSettingsSelected_ == 5U) {
+  if (gpsSettingsSelected_ == kGpsDiagnosticsIndex) {
     if (activate) {
       playSoundEvent(SoundEvent::Selection, selectionChime_);
       transitionTo(Screen::GpsDiagnostics, true);
     }
     return;
   }
+  if (gpsSettingsSelected_ == kGpsSyncNowIndex) {
+    if (!activate) return;
+    if (syncStatusClock()) {
+      playSoundEvent(SoundEvent::Selection, selectionChime_);
+    } else {
+      playSoundEvent(SoundEvent::Error, errorChime_);
+      triggerStatusLedEvent(StatusLedEvent::Error);
+    }
+    return;
+  }
+  if (gpsSettingsSelected_ == kGpsSetTimeIndex) {
+    if (gpsClockSync_) {
+      playSoundEvent(SoundEvent::Error, errorChime_);
+      triggerStatusLedEvent(StatusLedEvent::Error);
+      return;
+    }
+    if (activate) {
+      const uint8_t fieldCount = militaryTime_ ? 2U : 3U;
+      manualTimeField_ = static_cast<uint8_t>((manualTimeField_ + 1U) % fieldCount);
+      drawGpsSettingsScreen();
+      playSoundEvent(SoundEvent::Selection, selectionChime_);
+      return;
+    }
+    if (direction == 0) direction = 1;
+    uint8_t hour = 0;
+    uint8_t minute = 0;
+    if (!localStatusClock(hour, minute)) {
+      hour = 0;
+      minute = 0;
+    }
+    if (manualTimeField_ == 0U) {
+      int next = static_cast<int>(hour) + direction;
+      if (next > 23) next = 0;
+      if (next < 0) next = 23;
+      hour = static_cast<uint8_t>(next);
+    } else if (manualTimeField_ == 1U) {
+      int next = static_cast<int>(minute) + direction;
+      if (next > 59) next = 0;
+      if (next < 0) next = 59;
+      minute = static_cast<uint8_t>(next);
+    } else if (direction > 0) {
+      if (hour < 12U) hour = static_cast<uint8_t>(hour + 12U);
+    } else if (hour >= 12U) {
+      hour = static_cast<uint8_t>(hour - 12U);
+    }
+    setManualLocalTime(hour, minute, 0, true);
+    saveUiPreferences();
+    drawGpsSettingsScreen();
+    playSoundEvent(SoundEvent::Selection, selectionChime_);
+    return;
+  }
   if (direction == 0) direction = 1;
+  bool gpsWaitError = false;
   if (gpsSettingsSelected_ == 0U) {
     gpsClockSync_ = !gpsClockSync_;
+    if (gpsClockSync_) {
+      noteGpsClock(gpsLive_);
+      gpsWaitError = gpsTimeWaiting_;
+    } else {
+      gpsTimeWaiting_ = false;
+    }
   } else if (gpsSettingsSelected_ == 1U) {
     int next = static_cast<int>(timeZoneMinutes_) + direction * 30;
     if (next > 14 * 60) next = -12 * 60;
@@ -9256,30 +9404,12 @@ void MainMenu::changeGpsSetting(int8_t direction, bool activate) {
     drawnClockMinute_ = 0xFF;
   } else if (gpsSettingsSelected_ == 2U) {
     militaryTime_ = !militaryTime_;
+    if (militaryTime_ && manualTimeField_ > 1U) manualTimeField_ = 0U;
     drawnClockMinute_ = 0xFF;
-  } else {
-    uint8_t hour = 0;
-    uint8_t minute = 0;
-    if (!localStatusClock(hour, minute)) {
-      hour = 0;
-      minute = 0;
-    }
-    if (gpsSettingsSelected_ == 3U) {
-      int next = static_cast<int>(hour) + direction;
-      if (next > 23) next = 0;
-      if (next < 0) next = 23;
-      hour = static_cast<uint8_t>(next);
-    } else {
-      int next = static_cast<int>(minute) + direction;
-      if (next > 59) next = 0;
-      if (next < 0) next = 59;
-      minute = static_cast<uint8_t>(next);
-    }
-    setManualLocalTime(hour, minute);
   }
   saveUiPreferences();
   drawGpsSettingsScreen();
-  playSoundEvent(SoundEvent::Selection, selectionChime_);
+  if (!gpsWaitError) playSoundEvent(SoundEvent::Selection, selectionChime_);
 }
 
 void MainMenu::drawGpsSettingsScreen() {
@@ -9299,47 +9429,131 @@ void MainMenu::drawGpsSettingsScreen() {
   for (uint8_t row = 0; row < visible; ++row) {
     const uint8_t index = static_cast<uint8_t>(gpsSettingsScroll_ + row);
     const bool selected = index == gpsSettingsSelected_;
+    const bool timeLocked = index == kGpsSetTimeIndex && gpsClockSync_;
     const int16_t y = static_cast<int16_t>(52 + row * 32);
     display_.fillRoundRect(10, y, 220, 28, 4, selected ? kPanelSelected : kBlack);
-    display_.drawRoundRect(10, y, 220, 28, 4, selected ? kBorderSelected : kBorder);
+    display_.drawRoundRect(10, y, 220, 28, 4,
+                           selected ? kBorderSelected : kBorder);
     drawTechText(18, y + 10, kGpsSettingLabels[index],
-                 selected ? kWhite : kLabel, 1, 1);
+                 timeLocked ? kDim : (selected ? kWhite : kLabel), 1, 1);
     char value[16] = "OPEN";
     if (index == 0U) {
       std::snprintf(value, sizeof(value), "%s",
-                    gpsClockSync_ ? "GPS SYNC" : "MANUAL");
+                    gpsClockSync_ ? (gpsTimeWaiting_ ? "WAITING" : "GPS SYNC")
+                                  : "MANUAL");
     } else if (index == 1U) {
       formatTimeZone(value, sizeof(value));
     } else if (index == 2U) {
       std::snprintf(value, sizeof(value), "%s",
                     militaryTime_ ? "MILITARY" : "REGULAR");
-    } else if (index == 3U || index == 4U) {
+    } else if (index == kGpsSyncNowIndex) {
+      if (clockSyncResult_ == 4U) {
+        std::snprintf(value, sizeof(value), "SYNCING");
+      } else if (clockSyncResult_ == 3U) {
+        std::snprintf(value, sizeof(value), "FAILED");
+      } else if (clockSyncResult_ == 1U) {
+        std::snprintf(value, sizeof(value), "PC");
+      } else if (clockSyncResult_ == 2U) {
+        std::snprintf(value, sizeof(value), "GPS");
+      } else if (!gpsLive_.timeValid) {
+        std::snprintf(value, sizeof(value), "NO FIX");
+      } else {
+        int total = static_cast<int>(gpsLive_.hour) * 60 +
+            static_cast<int>(gpsLive_.minute) + timeZoneMinutes_;
+        total %= 24 * 60;
+        if (total < 0) total += 24 * 60;
+        formatStatusClock(static_cast<uint8_t>(total / 60),
+                          static_cast<uint8_t>(total % 60),
+                          value, sizeof(value));
+      }
+    }
+    if (index == kGpsSetTimeIndex) {
       uint8_t hour = 0;
       uint8_t minute = 0;
       if (!localStatusClock(hour, minute)) {
         hour = 0;
         minute = 0;
       }
-      if (index == 4U) {
-        std::snprintf(value, sizeof(value), "%02u",
-                      static_cast<unsigned>(minute));
-      } else if (!militaryTime_) {
+      char hourText[4] = {0};
+      char minuteText[4] = {0};
+      char meridiem[3] = {0};
+      if (!militaryTime_) {
         const bool postMeridiem = hour >= 12U;
         uint8_t hour12 = static_cast<uint8_t>(hour % 12U);
         if (hour12 == 0U) hour12 = 12U;
-        std::snprintf(value, sizeof(value), "%u %s",
-                      static_cast<unsigned>(hour12),
-                      postMeridiem ? "PM" : "AM");
+        std::snprintf(hourText, sizeof(hourText), "%u",
+                      static_cast<unsigned>(hour12));
+        std::snprintf(minuteText, sizeof(minuteText), "%02u",
+                      static_cast<unsigned>(minute));
+        std::snprintf(meridiem, sizeof(meridiem), "%s", postMeridiem ? "PM" : "AM");
       } else {
-        std::snprintf(value, sizeof(value), "%02u",
+        std::snprintf(hourText, sizeof(hourText), "%02u",
                       static_cast<unsigned>(hour));
+        std::snprintf(minuteText, sizeof(minuteText), "%02u",
+                      static_cast<unsigned>(minute));
       }
+      const int16_t hourWidth = measureTechText(hourText, 1, 1);
+      const int16_t colonWidth = measureTechText(":", 1, 1);
+      const int16_t minuteWidth = measureTechText(minuteText, 1, 1);
+      const int16_t gapWidth = meridiem[0] == '\0' ? 0 : measureTechText(" ", 1, 1);
+      const int16_t meridiemWidth = meridiem[0] == '\0' ? 0 : measureTechText(meridiem, 1, 1);
+      const int16_t startX = static_cast<int16_t>(
+          214 - (hourWidth + colonWidth + minuteWidth + gapWidth + meridiemWidth));
+      const uint16_t timeColor = timeLocked ? kDim : (selected ? kWhite : kSoft);
+      const int16_t textY = static_cast<int16_t>(y + 10);
+      drawTechText(startX, textY, hourText, timeColor, 1, 1);
+      drawTechText(static_cast<int16_t>(startX + hourWidth), textY, ":", timeColor, 1, 1);
+      const int16_t minuteX = static_cast<int16_t>(startX + hourWidth + colonWidth);
+      drawTechText(minuteX, textY, minuteText, timeColor, 1, 1);
+      const int16_t meridiemX = static_cast<int16_t>(minuteX + minuteWidth + gapWidth);
+      if (meridiemWidth > 0) drawTechText(meridiemX, textY, meridiem, timeColor, 1, 1);
+      if (selected && !timeLocked) {
+        int16_t fieldX = startX;
+        int16_t fieldWidth = hourWidth;
+        if (manualTimeField_ == 1U) {
+          fieldX = minuteX;
+          fieldWidth = minuteWidth;
+        } else if (manualTimeField_ == 2U && meridiemWidth > 0) {
+          fieldX = meridiemX;
+          fieldWidth = meridiemWidth;
+        }
+        display_.drawRoundRect(static_cast<int16_t>(fieldX - 2),
+                               static_cast<int16_t>(y + 6),
+                               static_cast<int16_t>(fieldWidth + 4),
+                               14, 2, kWhite);
+      }
+    } else {
+      const int16_t valueWidth = measureTechText(value, 1, 1);
+      const uint16_t valueColor = (index == kGpsSyncNowIndex && clockSyncResult_ == 3U)
+          ? kSignalRed
+          : (index == 0U && gpsClockSync_ && gpsTimeWaiting_)
+              ? kSignalYellow
+              : (selected ? kWhite : kSoft);
+      drawTechText(static_cast<int16_t>(214 - valueWidth), y + 10, value,
+                   valueColor, 1, 1);
     }
-    const int16_t valueWidth = measureTechText(value, 1, 1);
-    drawTechText(static_cast<int16_t>(214 - valueWidth), y + 10, value,
-                 selected ? kWhite : kSoft, 1, 1);
   }
-  drawFooterHints("L/R: CHANGE", "SELECT");
+  if (gpsSettingsSelected_ == kGpsSetTimeIndex && gpsClockSync_) {
+    drawFooterHints("GREY UNTIL MANUAL", "");
+  } else if (gpsSettingsSelected_ == kGpsSetTimeIndex) {
+    drawFooterHints(manualTimeField_ == 0U ? "L/R: HOUR"
+                    : (manualTimeField_ == 1U ? "L/R: MINUTE" : "L/R: AM/PM"),
+                    "SELECT: FIELD");
+  } else if (gpsSettingsSelected_ == kGpsSyncNowIndex && clockSyncResult_ == 4U) {
+    drawFooterHints("ASKING USB", "");
+  } else if (gpsSettingsSelected_ == kGpsSyncNowIndex && clockSyncResult_ == 3U) {
+    drawFooterHints("NO TIME", "CHECK USB");
+  } else if (gpsSettingsSelected_ == kGpsSyncNowIndex && clockSyncResult_ == 1U) {
+    drawFooterHints("SYNCED FROM PC", "");
+  } else if (gpsSettingsSelected_ == kGpsSyncNowIndex && clockSyncResult_ == 2U) {
+    drawFooterHints("SYNCED FROM GPS", "");
+  } else if (gpsSettingsSelected_ == kGpsSyncNowIndex) {
+    drawFooterHints("SELECT: SYNC", "");
+  } else if (gpsSettingsSelected_ == 0U && gpsClockSync_ && gpsTimeWaiting_) {
+    drawFooterHints("NO TIME SIGNAL", "");
+  } else {
+    drawFooterHints("L/R: CHANGE", "SELECT");
+  }
   endAtomicRender();
 }
 
@@ -10196,7 +10410,7 @@ void MainMenu::drawFileManagerRow(uint8_t visibleRow, uint8_t itemIndex, bool se
   if (selected) {
     display_.fillRoundRect(10, y + 1, 220, 24, 3, kPanelSelected);
     display_.drawRoundRect(10, y + 1, 220, 24, 3, kBorderSelected);
-    display_.drawFastVLine(12, y + 5, 16, kWhite);
+    display_.drawFastVLine(14, y + 5, 16, kWhite);
   } else {
     display_.drawFastHLine(14, y + 25, 212, kStatusLine);
   }
@@ -10204,16 +10418,17 @@ void MainMenu::drawFileManagerRow(uint8_t visibleRow, uint8_t itemIndex, bool se
   const bool marked = assetPickerMode_ == AssetPickerMode::None &&
       (fileMarkedBits_ & fileMarkBit(itemIndex)) != 0U;
   if (assetPickerMode_ == AssetPickerMode::None) {
-    display_.drawRect(12, y + 8, 8, 8, marked ? kSignalRed : kDim);
+    constexpr int16_t boxX = 24;
+    display_.drawRect(boxX, y + 8, 8, 8, marked ? kSignalRed : kDim);
     if (marked) {
-      display_.fillRect(13, y + 9, 6, 6, scaleRgb565(kSignalRed, 65));
-      display_.drawLine(14, y + 12, 16, y + 14, kWhite);
-      display_.drawLine(16, y + 14, 19, y + 10, kWhite);
+      display_.fillRect(boxX + 1, y + 9, 6, 6, scaleRgb565(kSignalRed, 65));
+      display_.drawLine(boxX + 2, y + 12, boxX + 4, y + 14, kWhite);
+      display_.drawLine(boxX + 4, y + 14, boxX + 6, y + 11, kWhite);
     }
   }
 
-  const int16_t iconX = assetPickerMode_ == AssetPickerMode::None ? 24 : 15;
-  const int16_t nameX = assetPickerMode_ == AssetPickerMode::None ? 46 : 37;
+  const int16_t iconX = assetPickerMode_ == AssetPickerMode::None ? 38 : 16;
+  const int16_t nameX = assetPickerMode_ == AssetPickerMode::None ? 60 : 38;
   if (entry.isDirectory) drawFileFolderIcon(iconX, y + 5, selected);
   else drawFileDocumentIcon(iconX, y + 5, entry.name, selected);
 
@@ -10281,44 +10496,58 @@ void MainMenu::openFileActions() {
 
 void MainMenu::drawFileActionsScreen() {
   beginAtomicRender();
-  drawCompactPageChrome("FILE ACTIONS");
-  drawFlatDataSeparator(62, "TARGET");
-  drawTechText(20, 72, "SELECTED ENTRY", kSoft, 1, 1);
-  char name[29] = {0};
-  if (std::strlen(fileSelectedName_) <= 26U) std::snprintf(name, sizeof(name), "%.26s", fileSelectedName_);
-  else std::snprintf(name, sizeof(name), "%.23s...", fileSelectedName_);
-  drawTechText(20, 94, name, kWhite, 1, 1);
-  drawFlatDataSeparator(122, nullptr);
+  drawCompactPageChrome("FILE");
+  display_.fillRoundRect(10, 52, 220, 52, 5, kPanel);
+  display_.drawRoundRect(10, 52, 220, 52, 5, kBorder);
+  drawTechText(20, 60, "SELECTED", kDim, 1, 1);
+  char name[40] = {0};
+  copyFittedTechText(name, sizeof(name), fileSelectedName_, 196, 1, 1);
+  drawTechText(20, 78, name, kWhite, 1, 1);
   drawFileActionRow(0, fileActionSelected_ == 0);
   drawFileActionRow(1, fileActionSelected_ == 1);
-  drawTechText(14, 298, "SELECT: CHOOSE   BOOT: BACK", kDim, 1, 1);
+  drawFooterHints("SELECT: OPEN", "BOOT: BACK");
   endAtomicRender();
 }
 
 void MainMenu::drawFileActionRow(uint8_t index, bool selected) {
-  const int16_t y = static_cast<int16_t>(145 + index * 48);
-  const char* label = index == 0 ? "RENAME" : "DELETE";
+  constexpr int16_t x = 10;
+  constexpr int16_t w = 220;
+  constexpr int16_t h = 32;
+  const int16_t y = static_cast<int16_t>(122 + index * 40);
   const bool destructive = index == 1U;
-  display_.fillRoundRect(14, y, 212, 38, 5,
-      destructive ? (selected ? scaleRgb565(kSignalRed, 22)
-                              : scaleRgb565(kSignalRed, 10))
-                  : (selected ? kPanelSelected : kPanel));
-  display_.drawRoundRect(14, y, 212, 38, 5,
-      destructive ? kSignalRed : (selected ? kBorderSelected : kBorder));
-  const uint16_t actionColor = destructive ? kSignalRed
-      : (selected ? kWhite : kLabel);
-  if (index == 0) {
-    display_.drawRect(24, y + 12, 13, 13, selected ? kWhite : kLabel);
-    display_.drawLine(27, y + 22, 39, y + 10, selected ? kWhite : kLabel);
+  const char* label = destructive ? "DELETE" : "RENAME";
+  display_.fillRect(x - 1, y - 1, w + 2, h + 2, kBlack);
+  const uint16_t color = destructive ? kSignalRed : (selected ? kWhite : kLabel);
+  if (selected) {
+    display_.fillRoundRect(x, y, w, h, 4,
+                           destructive ? scaleRgb565(kSignalRed, 22) : kPanelSelected);
+    display_.drawRoundRect(x, y, w, h, 4,
+                           destructive ? kSignalRed : kBorderSelected);
+    display_.fillRect(x + 3, y + 8, 2, 16, color);
   } else {
-    display_.drawRect(25, y + 13, 12, 13, actionColor);
-    display_.drawFastHLine(23, y + 10, 16, actionColor);
-    display_.drawFastVLine(29, y + 15, 8, scaleRgb565(kSignalRed, 65));
-    display_.drawFastVLine(33, y + 15, 8, scaleRgb565(kSignalRed, 65));
+    display_.drawFastHLine(x + 4, y + h - 1, w - 8,
+                           destructive ? scaleRgb565(kSignalRed, 50) : kStatusLine);
   }
-  drawTechText(51, y + 14, label, actionColor, 1, 1);
-  drawTechText(213, y + 14, ">",
-               destructive ? kSignalRed : (selected ? kWhite : kDim), 1, 1);
+
+  const int16_t iconX = 20;
+  const int16_t iconY = static_cast<int16_t>(y + 9);
+  if (!destructive) {
+    display_.drawLine(iconX + 1, iconY + 11, iconX + 10, iconY + 2, color);
+    display_.drawLine(iconX + 2, iconY + 12, iconX + 11, iconY + 3, color);
+    display_.drawLine(iconX + 9, iconY + 1, iconX + 12, iconY + 4, color);
+    display_.drawLine(iconX, iconY + 12, iconX + 3, iconY + 12, color);
+  } else {
+    display_.drawFastHLine(iconX + 1, iconY + 2, 11, color);
+    display_.drawFastVLine(iconX + 5, iconY, 2, color);
+    display_.drawFastVLine(iconX + 8, iconY, 2, color);
+    display_.drawRect(iconX + 2, iconY + 4, 9, 9, color);
+    display_.drawFastVLine(iconX + 5, iconY + 6, 5, color);
+    display_.drawFastVLine(iconX + 8, iconY + 6, 5, color);
+  }
+  drawTechText(40, y + 12, label, color, 1, 1);
+  const uint16_t arrow = destructive ? kSignalRed : (selected ? kWhite : kDim);
+  display_.drawLine(214, y + 11, 220, y + 16, arrow);
+  display_.drawLine(220, y + 16, 214, y + 21, arrow);
 }
 
 void MainMenu::beginFileRename() {
@@ -10331,31 +10560,94 @@ void MainMenu::beginFileRename() {
 void MainMenu::drawFileRenameKeyboard() {
   beginAtomicRender();
   drawCompactPageChrome("RENAME");
-  drawFlatDataSeparator(52, "NEW NAME");
-  display_.drawFastHLine(12, 82, 216, kStatusLine);
-  const size_t length = std::strlen(fileRenameBuffer_);
-  const char* shown = length > 30U ? fileRenameBuffer_ + length - 30U : fileRenameBuffer_;
-  drawTechText(16, 61, shown, kWhite, 1, 1);
-  const int16_t cursorX = static_cast<int16_t>(16 + measureTechText(shown, 1, 1));
-  display_.drawFastVLine(std::min<int16_t>(222, cursorX + 1), 59, 13, kWhite);
-  for (uint8_t index = 0; index < 42U; ++index) drawKeyboardKey(index, index == keyboardSelected_);
-  drawTechText(12, 286, fileRenameLowercase_ ? "LOWERCASE" : "UPPERCASE", kSoft, 1, 1);
-  drawTechText(228 - measureTechText("HOLD SELECT: A/a", 1, 1), 286,
-               "HOLD SELECT: A/a", kDim, 1, 1);
-  drawTechText(12, 301, "BOOT: CANCEL", kDim, 1, 1);
-
-  char packetsText[32];
-  uint32_t packetsSent = getSwiftPairMessagePacketsSent();
-  Serial.printf("[MainMenu] drawSwiftPairMessageKeyboard: Packets sent = %lu\\n", packetsSent); // Debug line
-  if (packetsSent > 0) {
-    std::snprintf(packetsText, sizeof(packetsText), "%lu sent", static_cast<unsigned long>(packetsSent));
-    // Position it at the bottom right, aligned with other right-aligned text
-    drawTechText(228 - measureTechText(packetsText, 1, 1), 301, packetsText, RGB565(0, 200, 0), 1, 1);
-    Serial.println("[MainMenu] drawSwiftPairMessageKeyboard: Packet text drawn."); // Debug line
-  } else {
-    Serial.println("[MainMenu] drawSwiftPairMessageKeyboard: No packets sent, not drawing text."); // Debug line
-  }
+  drawKeyboardField(fileRenameBuffer_);
+  drawKeyboardGrid();
+  drawKeyboardFooter(nullptr, kSoft);
   endAtomicRender();
+}
+
+bool MainMenu::keyboardLowercase() const {
+  switch (screen_) {
+    case Screen::WifiSSIDKeyboard: return ssidKeyboardLowercase_;
+    case Screen::WifiPasswordKeyboard: return passwordKeyboardLowercase_;
+    case Screen::SwiftPairMessageKeyboard: return swiftPairMessageLowercase_;
+    default: return fileRenameLowercase_;
+  }
+}
+
+void MainMenu::drawKeyboardField(const char* text) {
+  if (text == nullptr) text = "";
+  display_.fillRect(8, 48, 224, 38, kBlack);
+  display_.fillRoundRect(10, 52, 220, 28, 4, kPanel);
+  display_.drawRoundRect(10, 52, 220, 28, 4, kBorder);
+  const size_t length = std::strlen(text);
+  const char* shown = length > 28U ? text + length - 28U : text;
+  drawTechText(18, 61, shown, kWhite, 1, 1);
+  const int16_t cursorX = static_cast<int16_t>(18 + measureTechText(shown, 1, 1));
+  display_.drawFastVLine(std::min<int16_t>(220, static_cast<int16_t>(cursorX + 2)),
+                         58, 16, kWhite);
+}
+
+void MainMenu::drawKeyboardGrid() {
+  for (uint8_t index = 0; index < 42U; ++index) {
+    drawKeyboardKey(index, index == keyboardSelected_);
+  }
+}
+
+void MainMenu::drawKeyboardFooter(const char* rightStatus, uint16_t rightColor) {
+  display_.fillRect(0, 276, 240, 44, kBlack);
+  drawTechText(12, 280, keyboardLowercase() ? "LOWERCASE" : "UPPERCASE", kSoft, 1, 1);
+  const char* hold = "HOLD: CASE";
+  drawTechText(static_cast<int16_t>(228 - measureTechText(hold, 1, 1)), 280, hold, kDim, 1, 1);
+  drawFooterHints("BOOT: BACK", nullptr);
+  if (rightStatus == nullptr || rightStatus[0] == '\0') return;
+  drawTechText(static_cast<int16_t>(228 - measureTechText(rightStatus, 1, 1)),
+               305, rightStatus, rightColor, 1, 1);
+}
+
+void MainMenu::moveKeyboard(int8_t columnDelta, int8_t rowDelta) {
+  constexpr int kColumns = 6;
+  constexpr int kRows = 7;
+  const uint8_t previous = keyboardSelected_;
+  int column = static_cast<int>(previous % kColumns);
+  int row = static_cast<int>(previous / kColumns);
+  if (columnDelta > 0 && column == kColumns - 1) {
+    column = 0;
+    row += 1;
+  } else if (columnDelta < 0 && column == 0) {
+    column = kColumns - 1;
+    row -= 1;
+  } else {
+    column += columnDelta;
+    row += rowDelta;
+  }
+  if (row < 0) row += kRows;
+  if (row >= kRows) row -= kRows;
+  const uint8_t next = static_cast<uint8_t>(row * kColumns + column);
+  if (next == previous || next >= 42U) return;
+  keyboardSelected_ = next;
+  redrawKeyboardKeys(previous, next);
+}
+
+void MainMenu::redrawKeyboardKeys(uint8_t previous, uint8_t current) {
+  drawKeyboardKey(previous, false);
+  drawKeyboardKey(current, current == keyboardSelected_);
+  auto origin = [](uint8_t index, int16_t& x, int16_t& y) {
+    x = static_cast<int16_t>(10 + (index % 6U) * 37);
+    y = static_cast<int16_t>(92 + (index / 6U) * 26);
+  };
+  int16_t x0 = 0;
+  int16_t y0 = 0;
+  int16_t x1 = 0;
+  int16_t y1 = 0;
+  origin(previous, x0, y0);
+  origin(current, x1, y1);
+  const int16_t left = std::min(x0, x1) - 1;
+  const int16_t top = std::min(y0, y1) - 1;
+  const int16_t right = std::max(x0, x1) + 35;
+  const int16_t bottom = std::max(y0, y1) + 23;
+  presentRegion(left, top, static_cast<int16_t>(right - left),
+                static_cast<int16_t>(bottom - top));
 }
 
 void MainMenu::drawKeyboardKey(uint8_t index, bool selected) {
@@ -10364,18 +10656,41 @@ void MainMenu::drawKeyboardKey(uint8_t index, bool selected) {
   const uint8_t row = static_cast<uint8_t>(index / 6U);
   const int16_t x = static_cast<int16_t>(10 + column * 37);
   const int16_t y = static_cast<int16_t>(92 + row * 26);
-  display_.fillRoundRect(x, y, 34, 22, 3, selected ? kPanelSelected : kPanel);
-  display_.drawRoundRect(x, y, 34, 22, 3, selected ? kBorderSelected : kBorder);
+  display_.fillRect(x - 1, y - 1, 36, 24, kBlack);
+  const bool confirm = index == 41U;
+  const bool remove = index == 40U;
+  const uint16_t fill = selected
+      ? (confirm ? scaleRgb565(kSignalGreen, 28) : kPanelSelected)
+      : kPanel;
+  const uint16_t border = confirm
+      ? kSignalGreen
+      : (selected ? kBorderSelected : kBorder);
+  display_.fillRoundRect(x, y, 34, 22, 3, fill);
+  display_.drawRoundRect(x, y, 34, 22, 3, border);
+  if (selected) {
+    display_.fillRect(x + 2, y + 4, 2, 14, confirm ? kSignalGreen : kWhite);
+  }
   char label[4] = {0};
-  if (index < 26U) label[0] = static_cast<char>((fileRenameLowercase_ ? 'a' : 'A') + index);
-  else if (index < 36U) label[0] = static_cast<char>('0' + index - 26U);
-  else if (index == 36U) label[0] = '-';
-  else if (index == 37U) label[0] = '_';
-  else if (index == 38U) label[0] = '.';
-  else if (index == 39U) std::snprintf(label, sizeof(label), "%s", "SP");
-  else if (index == 40U) std::snprintf(label, sizeof(label), "%s", "<-");
-  else std::snprintf(label, sizeof(label), "%s", "OK");
-  drawCenteredTechText(x + 17, y + 7, label, selected ? kWhite : kLabel, 1, 1);
+  if (index < 26U) {
+    label[0] = static_cast<char>((keyboardLowercase() ? 'a' : 'A') + index);
+  } else if (index < 36U) {
+    label[0] = static_cast<char>('0' + index - 26U);
+  } else if (index == 36U) {
+    label[0] = '-';
+  } else if (index == 37U) {
+    label[0] = '_';
+  } else if (index == 38U) {
+    label[0] = '.';
+  } else if (index == 39U) {
+    std::snprintf(label, sizeof(label), "%s", "SPC");
+  } else if (remove) {
+    std::snprintf(label, sizeof(label), "%s", "DEL");
+  } else {
+    std::snprintf(label, sizeof(label), "%s", "OK");
+  }
+  const uint16_t textColor = selected ? kWhite
+      : (confirm ? kSignalGreen : (remove ? kSoft : kLabel));
+  drawCenteredTechText(x + 17, y + 7, label, textColor, 1, 1);
 }
 
 void MainMenu::activateKeyboardKey() {
@@ -10423,40 +10738,10 @@ void MainMenu::beginSSIDKeyboard() {
 
 void MainMenu::drawSSIDKeyboard() {
   beginAtomicRender();
-  drawCompactPageChrome("EVIL PORTAL SSID");
-  drawFlatDataSeparator(52, "NEW SSID NAME");
-  display_.drawFastHLine(12, 82, 216, kStatusLine);
-  const size_t length = std::strlen(ssidKeyboardBuffer_);
-  const char* shown = length > 30U ? ssidKeyboardBuffer_ + length - 30U : ssidKeyboardBuffer_;
-  drawTechText(16, 61, shown, kWhite, 1, 1);
-  const int16_t cursorX = static_cast<int16_t>(16 + measureTechText(shown, 1, 1));
-  display_.drawFastVLine(std::min<int16_t>(222, cursorX + 1), 59, 13, kWhite);
-  for (uint8_t index = 0; index < 42U; ++index) drawKeyboardKey(index, index == keyboardSelected_);
-  drawTechText(12, 286, ssidKeyboardLowercase_ ? "LOWERCASE" : "UPPERCASE", kSoft, 1, 1);
-  drawTechText(228 - measureTechText("HOLD SELECT: A/a", 1, 1), 286,
-               "HOLD SELECT: A/a", 1, 1);
-  drawTechText(12, 301, "BOOT: CANCEL", kDim, 1, 1);
-
-  char statusText[32] = {0};
-  uint16_t statusColor = kDim;
-  if (isSwiftPairMessageSendInProgress()) {
-    std::snprintf(statusText, sizeof(statusText), "Sending...");
-    statusColor = kSoft;
-  } else if (!getSwiftPairMessageLastSendSucceeded()) {
-    std::snprintf(statusText, sizeof(statusText), "Send failed");
-    statusColor = RGB565(255, 0, 0);
-  } else {
-    const uint32_t successfulSends = getSwiftPairMessageSuccessfulSends();
-    if (successfulSends > 0) {
-      std::snprintf(statusText, sizeof(statusText), "%lu sent",
-                    static_cast<unsigned long>(successfulSends));
-      statusColor = RGB565(0, 200, 0);
-    }
-  }
-  if (statusText[0] != '\0') {
-    drawTechText(228 - measureTechText(statusText, 1, 1), 301,
-                 statusText, statusColor, 1, 1);
-  }
+  drawCompactPageChrome("PORTAL SSID");
+  drawKeyboardField(ssidKeyboardBuffer_);
+  drawKeyboardGrid();
+  drawKeyboardFooter(nullptr, kSoft);
   endAtomicRender();
 }
 
@@ -10506,37 +10791,25 @@ void MainMenu::beginPasswordKeyboard() {
 void MainMenu::drawPasswordKeyboard() {
   beginAtomicRender();
   drawCompactPageChrome("AP PASSWORD");
-  drawFlatDataSeparator(52, "PASSWORD (8-32 CHARS)");
-  display_.drawFastHLine(12, 82, 216, kStatusLine);
-  
+  drawKeyboardField(passwordKeyboardBuffer_);
+  drawKeyboardGrid();
   const size_t length = std::strlen(passwordKeyboardBuffer_);
-  const char* shown = length > 30U ? passwordKeyboardBuffer_ + length - 30U : passwordKeyboardBuffer_;
-  drawTechText(16, 61, shown, kWhite, 1, 1);
-  const int16_t cursorX = static_cast<int16_t>(16 + measureTechText(shown, 1, 1));
-  display_.drawFastVLine(std::min<int16_t>(222, cursorX + 1), 59, 13, kWhite);
-  
-  // Draw keyboard
-  for (uint8_t index = 0; index < 42U; ++index) drawKeyboardKey(index, index == keyboardSelected_);
-  
-  // Draw character count with color coding
-  char countMsg[30];
+  char countMsg[24] = {0};
   uint16_t countColor = kSoft;
-  if (length < 8) {
-    std::snprintf(countMsg, sizeof(countMsg), "%d/32 (MIN 8)", (int)length);
-    countColor = 0xF800; // Red
-  } else if (length >= 32) {
-    std::snprintf(countMsg, sizeof(countMsg), "%d/32 (MAX)", (int)length);
-    countColor = 0xF800; // Red
+  if (length < 8U) {
+    std::snprintf(countMsg, sizeof(countMsg), "%u/32 MIN 8",
+                  static_cast<unsigned>(length));
+    countColor = kSignalRed;
+  } else if (length >= 32U) {
+    std::snprintf(countMsg, sizeof(countMsg), "%u/32 MAX",
+                  static_cast<unsigned>(length));
+    countColor = kSignalRed;
   } else {
-    std::snprintf(countMsg, sizeof(countMsg), "%d/32 OK", (int)length);
-    countColor = 0x07E0; // Green
+    std::snprintf(countMsg, sizeof(countMsg), "%u/32 OK",
+                  static_cast<unsigned>(length));
+    countColor = kSignalGreen;
   }
-  
-  drawTechText(12, 286, passwordKeyboardLowercase_ ? "LOWERCASE" : "UPPERCASE", kSoft, 1, 1);
-  drawTechText(228 - measureTechText("HOLD SELECT: A/a", 1, 1), 286,
-               "HOLD SELECT: A/a", kDim, 1, 1);
-  drawTechText(12, 301, "BOOT: CANCEL", kDim, 1, 1);
-  drawTechText(228 - measureTechText(countMsg, 1, 1), 301, countMsg, countColor, 1, 1);
+  drawKeyboardFooter(countMsg, countColor);
   endAtomicRender();
 }
 
@@ -10605,27 +10878,26 @@ void MainMenu::beginSwiftPairMessageKeyboard() {
 
 void MainMenu::drawSwiftPairMessageKeyboard() {
   beginAtomicRender();
-  drawCompactPageChrome("SWIFTPAIR MSG");
-  drawFlatDataSeparator(52, "CUSTOM SCAN RESPONSE NAME");
-  display_.drawFastHLine(12, 82, 216, kStatusLine);
-  const size_t length = std::strlen(swiftPairMessageBuffer_);
-  const char* shown = length > 30U ? swiftPairMessageBuffer_ + length - 30U : swiftPairMessageBuffer_;
-  drawTechText(16, 61, shown, kWhite, 1, 1);
-  const int16_t cursorX = static_cast<int16_t>(16 + measureTechText(shown, 1, 1));
-  display_.drawFastVLine(std::min<int16_t>(222, cursorX + 1), 59, 13, kWhite);
-  for (uint8_t index = 0; index < 42U; ++index) drawKeyboardKey(index, index == keyboardSelected_);
-  drawTechText(12, 286, swiftPairMessageLowercase_ ? "LOWERCASE" : "UPPERCASE", kSoft, 1, 1);
-  drawTechText(228 - measureTechText("HOLD SELECT: A/a", 1, 1), 286,
-               "HOLD SELECT: A/a", kDim, 1, 1);
-  drawTechText(12, 301, "BOOT: CANCEL", kDim, 1, 1);
-
-  char packetsText[32];
-  uint32_t packetsSent = getSwiftPairMessagePacketsSent();
-  if (packetsSent > 0) {
-    std::snprintf(packetsText, sizeof(packetsText), "%lu sent", static_cast<unsigned long>(packetsSent));
-    // Position it at the bottom right, aligned with other right-aligned text
-    drawTechText(228 - measureTechText(packetsText, 1, 1), 301, packetsText, RGB565(0, 200, 0), 1, 1);
+  drawCompactPageChrome("SWIFTPAIR");
+  drawKeyboardField(swiftPairMessageBuffer_);
+  drawKeyboardGrid();
+  char statusText[24] = {0};
+  uint16_t statusColor = kDim;
+  if (isSwiftPairMessageSendInProgress()) {
+    std::snprintf(statusText, sizeof(statusText), "SENDING");
+    statusColor = kSoft;
+  } else if (!getSwiftPairMessageLastSendSucceeded()) {
+    std::snprintf(statusText, sizeof(statusText), "SEND FAILED");
+    statusColor = kSignalRed;
+  } else {
+    const uint32_t successfulSends = getSwiftPairMessageSuccessfulSends();
+    if (successfulSends > 0U) {
+      std::snprintf(statusText, sizeof(statusText), "%lu SENT",
+                    static_cast<unsigned long>(successfulSends));
+      statusColor = kSignalGreen;
+    }
   }
+  drawKeyboardFooter(statusText[0] == '\0' ? nullptr : statusText, statusColor);
   endAtomicRender();
 }
 
@@ -10805,27 +11077,33 @@ void MainMenu::drawFileViewerBody() {
 void MainMenu::drawFileDeleteConfirmScreen() {
   beginAtomicRender();
   drawCompactPageChrome("DELETE");
-  drawFlatDataSeparator(76, "DESTRUCTIVE ACTION");
-  drawCenteredTechText(120, 94,
+  display_.fillRoundRect(14, 56, 212, 152, 7, kPanel);
+  display_.drawRoundRect(14, 56, 212, 152, 7, kSignalRed);
+  constexpr int16_t iconX = 114;
+  constexpr int16_t iconY = 70;
+  display_.drawFastHLine(iconX + 1, iconY + 2, 11, kSignalRed);
+  display_.drawFastVLine(iconX + 5, iconY, 2, kSignalRed);
+  display_.drawFastVLine(iconX + 8, iconY, 2, kSignalRed);
+  display_.drawRect(iconX + 2, iconY + 4, 9, 9, kSignalRed);
+  display_.drawFastVLine(iconX + 5, iconY + 6, 5, kSignalRed);
+  display_.drawFastVLine(iconX + 8, iconY + 6, 5, kSignalRed);
+  drawCenteredTechText(120, 100,
                        fileDeleteMarkedMode_ ? "DELETE MARKED ITEMS?"
                                              : "DELETE THIS ITEM?",
                        kWhite, 1, 1);
-  char name[29] = {0};
+  char name[32] = {0};
   if (fileDeleteMarkedMode_) {
     std::snprintf(name, sizeof(name), "%u FILES / FOLDERS",
                   static_cast<unsigned>(fileMarkedCount_));
-  } else if (std::strlen(fileSelectedName_) <= 26U) {
-    std::snprintf(name, sizeof(name), "%.26s", fileSelectedName_);
   } else {
-    std::snprintf(name, sizeof(name), "%.23s...", fileSelectedName_);
+    copyFittedTechText(name, sizeof(name), fileSelectedName_, 180, 1, 1);
   }
-  drawCenteredTechText(120, 126, name, kLabel, 1, 1);
-  drawCenteredTechText(120, 158, "FOLDERS ARE DELETED", kSoft, 1, 1);
-  drawCenteredTechText(120, 175, "WITH ALL CONTENTS", kSoft, 1, 1);
-  drawFlatDataSeparator(203, nullptr);
+  drawCenteredTechText(120, 122, name, kLabel, 1, 1);
+  drawCenteredTechText(120, 150, "THIS CANNOT BE UNDONE", kSignalRed, 1, 1);
+  drawCenteredTechText(120, 168, "FOLDERS INCLUDE CONTENTS", kSoft, 1, 1);
   drawActionButton(16, 224, 98, "CANCEL", fileDeleteSelected_ == 0);
   drawActionButton(126, 224, 98, "DELETE", fileDeleteSelected_ == 1, true);
-  drawTechText(16, 294, "LEFT/RIGHT CHOOSE  SELECT CONFIRM", kDim, 1, 1);
+  drawFooterHints("L/R: CHOOSE", "SELECT");
   endAtomicRender();
 }
 
@@ -11212,7 +11490,7 @@ void MainMenu::drawAboutScreen() {
   drawAboutAsciiSkull(64,48);
   drawCenteredTechText(120,164,"SKULLBREAKER V2",kWhite,1,1);
   display_.drawFastHLine(44,179,152,kStatusLine);
-  drawTechText(16,190,"FIRMWARE: v1.0.3",kLabel,1,1);
+  drawTechText(16,190,"FIRMWARE: v1.0.4",kLabel,1,1);
   drawTechText(16,206,"BUILD: 2026-11-30",kSoft,1,1);
   drawTechText(16,222,"BOARD: ESP32-S3 N16R8",kSoft,1,1);
   drawTechText(16,238,"BY: ARXHSZ",kSoft,1,1);

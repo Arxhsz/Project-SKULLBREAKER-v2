@@ -5383,9 +5383,138 @@ void setupProject() {
                     ? (batteryBoot.percentHeld ? "HELD-CHARGE" : "LIVE-RESTING")
                     : "UNKNOWN",
                 static_cast<unsigned>(batteryBoot.estimatedRemainingMah));
+  Serial.println("[TIME] Host clock command: TIME HH:MM[:SS]");
+  Serial.println("[TIME] Sync button asks USB first, then GPS");
+}
+
+void formatHostTimeZone(char* out, size_t outSize, int16_t minutes) {
+  if (out == nullptr || outSize == 0U) return;
+  if (minutes == 0) {
+    std::snprintf(out, outSize, "UTC");
+    return;
+  }
+  const char sign = minutes < 0 ? '-' : '+';
+  const int absolute = minutes < 0 ? -minutes : minutes;
+  const int hours = absolute / 60;
+  const int remain = absolute % 60;
+  if (remain == 0) {
+    std::snprintf(out, outSize, "UTC%c%d", sign, hours);
+  } else {
+    std::snprintf(out, outSize, "UTC%c%d:%02d", sign, hours, remain);
+  }
+}
+
+void printHostClock(const char* verb) {
+  uint8_t hour = 0;
+  uint8_t minute = 0;
+  uint8_t second = 0;
+  bool gpsSync = true;
+  int16_t zoneMinutes = 0;
+  const bool valid = mainMenu.localClockForHost(
+      hour, minute, second, gpsSync, zoneMinutes);
+  char zoneText[16] = {0};
+  formatHostTimeZone(zoneText, sizeof(zoneText), zoneMinutes);
+  if (!valid) {
+    Serial.printf("[TIME] %s --:--:-- %s %s\n", verb,
+                  gpsSync ? "GPS SYNC" : "MANUAL", zoneText);
+    return;
+  }
+  Serial.printf("[TIME] %s %02u:%02u:%02u %s %s\n",
+                verb,
+                static_cast<unsigned>(hour),
+                static_cast<unsigned>(minute),
+                static_cast<unsigned>(second),
+                gpsSync ? "GPS SYNC" : "MANUAL",
+                zoneText);
+}
+
+bool readHostClockNumber(const char*& cursor, unsigned& value, unsigned maximum) {
+  if (!std::isdigit(static_cast<unsigned char>(*cursor))) return false;
+  unsigned parsed = 0;
+  int digits = 0;
+  while (std::isdigit(static_cast<unsigned char>(*cursor)) && digits < 2) {
+    parsed = parsed * 10U + static_cast<unsigned>(*cursor - '0');
+    ++cursor;
+    ++digits;
+  }
+  if (digits == 0 || parsed > maximum) return false;
+  value = parsed;
+  return true;
+}
+
+void handleHostTimeLine(char* line) {
+  char* cursor = line;
+  while (*cursor == ' ' || *cursor == '\t') ++cursor;
+  if (std::toupper(static_cast<unsigned char>(cursor[0])) != 'T' ||
+      std::toupper(static_cast<unsigned char>(cursor[1])) != 'I' ||
+      std::toupper(static_cast<unsigned char>(cursor[2])) != 'M' ||
+      std::toupper(static_cast<unsigned char>(cursor[3])) != 'E') {
+    return;
+  }
+  cursor += 4;
+  if (*cursor == '?') ++cursor;
+  while (*cursor == ' ' || *cursor == '\t') ++cursor;
+  if (*cursor == '\0') {
+    printHostClock("NOW");
+    return;
+  }
+
+  const char* number = cursor;
+  unsigned hour = 0;
+  unsigned minute = 0;
+  unsigned second = 0;
+  bool parsed = readHostClockNumber(number, hour, 23U) && *number == ':';
+  if (parsed) {
+    ++number;
+    parsed = readHostClockNumber(number, minute, 59U);
+  }
+  if (parsed && *number == ':') {
+    ++number;
+    parsed = readHostClockNumber(number, second, 59U);
+  }
+  if (!parsed) {
+    Serial.println("[TIME] ERR USE TIME HH:MM[:SS]");
+    return;
+  }
+  while (*number == ' ' || *number == '\t') ++number;
+  if (*number != '\0' ||
+      !mainMenu.setLocalClockFromHost(static_cast<uint8_t>(hour),
+                                      static_cast<uint8_t>(minute),
+                                      static_cast<uint8_t>(second))) {
+    Serial.println("[TIME] ERR USE TIME HH:MM[:SS]");
+    return;
+  }
+  printHostClock("SET");
+}
+
+void serviceHostTimeCommand() {
+  static char line[48];
+  static uint8_t used = 0;
+  while (Serial.available() > 0) {
+    const int raw = Serial.read();
+    if (raw < 0) break;
+    const char value = static_cast<char>(raw);
+    if (value == '\r') continue;
+    if (value != '\n') {
+      if (used < sizeof(line) - 1U) {
+        line[used++] = value;
+      } else {
+        used = static_cast<uint8_t>(sizeof(line));
+      }
+      continue;
+    }
+    if (used >= sizeof(line)) {
+      used = 0;
+      continue;
+    }
+    line[used] = '\0';
+    used = 0;
+    handleHostTimeLine(line);
+  }
 }
 
 void loopProject() {
+  serviceHostTimeCommand();
   // Consume the independently sampled controls before radio, SD and display
   // service work. A pending tap therefore acts on the very next loop instead
   // of waiting behind another potentially expensive waterfall frame.

@@ -289,6 +289,11 @@ class MainMenu {
   void setBatteryStatus(const BatterySnapshot& data);
   void setGpsStatus(bool detected, uint8_t rxPin, uint32_t baud);
   void setGpsLiveData(const GpsLiveData& data);
+  bool setLocalClockFromHost(uint8_t hour, uint8_t minute, uint8_t second,
+                             bool enterManual = true);
+  bool syncStatusClockFromGps();
+  bool localClockForHost(uint8_t& hour, uint8_t& minute, uint8_t& second,
+                         bool& gpsSync, int16_t& timeZoneMinutes) const;
   void setGpsSuiteProvider(GpsSuiteProvider provider);
   void setWifiProvider(WifiProvider provider);
   void setBluetoothProvider(BluetoothProvider provider);
@@ -465,11 +470,15 @@ class MainMenu {
   void loadStatusClock();
   void saveStatusClock();
   void noteGpsClock(const GpsLiveData& data);
+  bool gpsTimeReliable(const GpsLiveData& data) const;
   void bakeStatusClock(uint32_t now);
   bool statusClockNow(uint8_t& hour, uint8_t& minute) const;
   bool localStatusClock(uint8_t& hour, uint8_t& minute) const;
   void formatStatusClock(uint8_t hour24, uint8_t minute, char* out, size_t outSize) const;
-  void setManualLocalTime(uint8_t localHour, uint8_t localMinute);
+  void setManualLocalTime(uint8_t localHour, uint8_t localMinute, uint8_t localSecond,
+                          bool enterManual);
+  bool takePcClock(uint8_t& hour, uint8_t& minute, uint8_t& second);
+  bool syncStatusClock();
   void changeGpsSetting(int8_t direction, bool activate);
   void formatTimeZone(char* out, size_t outSize) const;
   void applyBrightness(uint8_t percent);
@@ -788,6 +797,12 @@ class MainMenu {
   void drawFileActionRow(uint8_t index, bool selected);
   void beginFileRename();
   void drawFileRenameKeyboard();
+  void moveKeyboard(int8_t columnDelta, int8_t rowDelta);
+  void redrawKeyboardKeys(uint8_t previous, uint8_t current);
+  bool keyboardLowercase() const;
+  void drawKeyboardField(const char* text);
+  void drawKeyboardGrid();
+  void drawKeyboardFooter(const char* rightStatus, uint16_t rightColor);
   void drawKeyboardKey(uint8_t index, bool selected);
   void activateKeyboardKey();
   void prepareTextPreviewLines();
@@ -1087,10 +1102,13 @@ class MainMenu {
   bool lightTheme_ = false;
   bool showStatusClock_ = true;
   bool gpsClockSync_ = true;
+  bool gpsTimeWaiting_ = false;
   bool militaryTime_ = true;
   int16_t timeZoneMinutes_ = 0;
   uint8_t gpsSettingsSelected_ = 0;
   uint8_t gpsSettingsScroll_ = 0;
+  uint8_t manualTimeField_ = 0;
+  uint8_t clockSyncResult_ = 0;
   bool clockValid_ = false;
   uint8_t clockHour_ = 0;
   uint8_t clockMinute_ = 0;
